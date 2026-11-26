@@ -48,6 +48,7 @@ interface NowScreenProps {
   runtime: BakeRuntimeController;
   onSaveToLog: (session: BakeSession) => void;
   onOpenSteps: () => void;
+  onOpenCheck?: () => void;
   onStartNewBake: () => void;
 }
 
@@ -58,6 +59,7 @@ export function NowScreen({
   runtime,
   onSaveToLog,
   onOpenSteps,
+  onOpenCheck,
   onStartNewBake,
 }: NowScreenProps) {
   const [foldType, setFoldType] = useState<BulkFoldRound['type']>('Stretch and Fold');
@@ -170,11 +172,11 @@ export function NowScreen({
         <div className="space-y-1.5">
           <h1 className="font-serif text-xl font-bold text-stone-900 dark:text-stone-50">No bake in progress</h1>
           <p className="text-sm text-stone-500 dark:text-stone-400 leading-relaxed">
-            Set your dough temperature and target rise in the calculator, then start a bake. This screen takes over from there.
+            Start one from Plan.
           </p>
         </div>
         <Button size="lg" className="w-full h-14 text-base font-bold" onClick={onStartNewBake}>
-          Open the Calculator
+          Plan a bake
         </Button>
       </div>
     );
@@ -224,6 +226,16 @@ export function NowScreen({
               )}
             </div>
           </div>
+          {onOpenCheck && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onOpenCheck}
+              className="shrink-0 h-11 px-2 text-[11px] font-semibold text-amber-700 dark:text-amber-400"
+            >
+              Ready?
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"

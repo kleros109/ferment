@@ -183,7 +183,7 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
             </CardDescription>
           </Card>
         ) : (
-          logs.map((session) => {
+          logs.map((session, idx) => {
             const isExpanded = expandedId === session.id;
             const badgeVariant =
               session.crumbOutcome === 'perfect'
@@ -204,7 +204,7 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-amber-100/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-center justify-center font-bold text-sm">
-                      #{session.id.slice(-2)}
+                      #{logs.length - idx}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">

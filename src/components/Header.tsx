@@ -1,8 +1,8 @@
-import { Flame, BookOpen, Clock, Activity, ScrollText, Scale, Waves, Sun, Moon } from 'lucide-react';
+import { type ComponentType } from 'react';
+import { BookOpen, Sun, Moon } from 'lucide-react';
 import { TempUnit } from '../types';
 import { SourdoughLoafLogo } from './SourdoughLoafLogo';
 import { Button } from './ui/button';
-import { Badge } from './ui/badge';
 
 interface HeaderProps {
   currentTab: string;
@@ -12,6 +12,8 @@ interface HeaderProps {
   hasActiveSession?: boolean;
   theme: 'light' | 'dark';
   setTheme: (theme: 'light' | 'dark') => void;
+  primaryTabs: readonly { id: string; label: string; icon: ComponentType<{ className?: string }> }[];
+  activePrimary: string;
 }
 
 export function Header({
@@ -22,16 +24,10 @@ export function Header({
   hasActiveSession,
   theme,
   setTheme,
+  primaryTabs,
+  activePrimary,
 }: HeaderProps) {
-  const tabs = [
-    { id: 'calculator', label: 'Calculator', icon: Flame },
-    { id: 'ddt', label: 'Water Temp', icon: Waves },
-    { id: 'tracker', label: 'Track', icon: Clock },
-    { id: 'bulk-o-matic', label: 'Readiness', icon: Activity },
-    { id: 'recipe', label: 'Recipe', icon: Scale },
-    { id: 'log', label: 'Log', icon: ScrollText },
-    { id: 'references', label: 'Guide', icon: BookOpen },
-  ];
+  const tabs = primaryTabs;
 
   return (
     <header className="sticky top-0 z-40 bg-stone-50/95 dark:bg-stone-950/90 backdrop-blur-xl border-b border-stone-200/80 dark:border-stone-800/60 text-stone-900 dark:text-stone-100 shadow-xs transition-colors duration-200">
@@ -41,7 +37,7 @@ export function Header({
           <button
             type="button"
             className="flex items-center gap-3 cursor-pointer group text-left transition-transform active:scale-[0.98] focus:outline-none"
-            onClick={() => setCurrentTab('calculator')}
+            onClick={() => setCurrentTab('plan')}
           >
             <div className="relative">
               <SourdoughLoafLogo className="w-10 h-10 ring-1 ring-amber-500/40 group-hover:ring-amber-500 transition-all rounded-xl shadow-xs" />
@@ -63,6 +59,17 @@ export function Header({
 
           {/* Controls: Theme Switcher, Temp Unit Switcher & Quick Action */}
           <div className="flex items-center gap-2 sm:gap-3">
+
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setCurrentTab('references')}
+              className={`w-9 h-9 rounded-xl bg-white hover:bg-stone-100 border-stone-200 dark:bg-stone-900/90 dark:hover:bg-stone-850 dark:border-stone-800 shadow-xs ${currentTab === 'references' ? 'text-amber-600 dark:text-amber-400' : 'text-stone-700 dark:text-stone-300'}`}
+              title="Help"
+              aria-label="Help"
+            >
+              <BookOpen className="w-4 h-4" />
+            </Button>
 
             {/* Dark / Light Mode Toggle */}
             <Button
@@ -112,7 +119,7 @@ export function Header({
         <nav className="hidden md:flex items-center space-x-1.5 overflow-x-auto no-scrollbar py-2 border-t border-stone-200/80 dark:border-stone-800/40 text-xs sm:text-sm">
           {tabs.map((tab) => {
             const Icon = tab.icon;
-            const isActive = currentTab === tab.id;
+            const isActive = activePrimary === tab.id;
             return (
               <button
                 key={tab.id}
@@ -125,7 +132,7 @@ export function Header({
               >
                 <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-amber-600 dark:text-amber-400' : 'text-stone-400'}`} />
                 <span>{tab.label}</span>
-                {tab.id === 'tracker' && hasActiveSession && (
+                {tab.id === 'bake' && hasActiveSession && (
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 )}
               </button>

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Flame, Clock, Activity, ScrollText, BookOpen, Waves, MoreHorizontal, X, ChevronRight, Scale, Sparkles, Sun, Moon } from 'lucide-react';
+import { Flame, Clock, ScrollText, ChevronLeft } from 'lucide-react';
 import { Header } from './components/Header';
 import { CalculatorTab } from './components/CalculatorTab';
 import { DDTCalculator } from './components/DDTCalculator';
@@ -12,27 +12,36 @@ import { ReferencesTab } from './components/ReferencesTab';
 import { useBakeRuntime } from './hooks/useBakeRuntime';
 import { BakeSession, ProofMode, TempUnit } from './types';
 import { calculateTargetVolume, calculateTrueHydration, fahrenheitToCelsius, getGuideForTemperature } from './utils/fermentCalculations';
-import { Button } from './components/ui/button';
-import { Badge } from './components/ui/badge';
+import { WaterTempInline } from './components/WaterTempInline';
 
-const VALID_TABS = ['calculator', 'ddt', 'tracker', 'bulk-o-matic', 'recipe', 'log', 'references', 'now'];
+/** Three screens: plan a bake, run it, look back. Everything else opens from one of them. */
+const PRIMARY_TABS = [
+  { id: 'plan', label: 'Plan', icon: Flame },
+  { id: 'bake', label: 'Bake', icon: Clock },
+  { id: 'log', label: 'Log', icon: ScrollText },
+] as const;
 
-/** Primary mobile surface: one screen that drives a bake in progress. */
-const NOW_TAB = 'now';
+/** Sub-screens and the primary tab they belong to (for Back and nav highlight). */
+const SUB_SCREENS: Record<string, { parent: string; title: string }> = {
+  tracker: { parent: 'bake', title: 'All steps' },
+  'bulk-o-matic': { parent: 'bake', title: 'Ready to shape?' },
+  ddt: { parent: 'plan', title: 'Water temp' },
+  recipe: { parent: 'plan', title: 'Recipe' },
+  references: { parent: 'plan', title: 'Help' },
+};
 
-/** Matches the `md:hidden` breakpoint the mobile dock and sheet already use. */
+/** Old hashes from before the three-screen layout. */
+const LEGACY_TABS: Record<string, string> = { calculator: 'plan', now: 'bake' };
+
+const VALID_TABS = [...PRIMARY_TABS.map((t) => t.id as string), ...Object.keys(SUB_SCREENS)];
+
+const resolveTab = (hash: string): string | null => {
+  const id = LEGACY_TABS[hash] ?? hash;
+  return VALID_TABS.includes(id) ? id : null;
+};
+
+/** Matches the `md:hidden` breakpoint the mobile dock uses. */
 const MOBILE_VIEWPORT_QUERY = '(max-width: 767px)';
-
-/** Everything behind the single secondary entry point, in mid-bake order of need. */
-const SECONDARY_ENTRIES = [
-  { id: 'tracker', label: 'Full Bake Steps', description: 'The nine-step wizard, fold table and crumb notes', icon: Clock },
-  { id: 'bulk-o-matic', label: 'Readiness Check', description: 'Nine-criteria Bulk-O-Matic and the shaping call', icon: Activity },
-  { id: 'calculator', label: 'Two-Factor Calculator', description: 'Target rise, starting volume and cutoff mark', icon: Flame },
-  { id: 'ddt', label: 'Water Temp (DDT)', description: 'Desired dough temperature water calculator', icon: Waves },
-  { id: 'recipe', label: 'Recipe & Vessel Sizing', description: 'Scale loaves & Cambro container sizing', icon: Scale },
-  { id: 'log', label: "Baker's Notebook & Log", description: 'Past bakes, crumb outcomes & calibration', icon: ScrollText },
-  { id: 'references', label: 'Guides & Masterclasses', description: "Tom Cucuzza's YouTube videos & research", icon: BookOpen },
-];
 
 // Initial sample bake based on Appendix 2 from Tom Cucuzza's guide
 const INITIAL_LOGS: BakeSession[] = [
@@ -132,13 +141,13 @@ export default function App() {
 
   const [currentTab, setCurrentTab] = useState<string>(() => {
     if (typeof window !== 'undefined') {
-      const hash = window.location.hash.replace(/^#/, '');
-      if (VALID_TABS.includes(hash)) return hash;
+      const fromHash = resolveTab(window.location.hash.replace(/^#/, ''));
+      if (fromHash) return fromHash;
       if (window.matchMedia(MOBILE_VIEWPORT_QUERY).matches && activeSession.status === 'in_progress') {
-        return NOW_TAB;
+        return 'bake';
       }
     }
-    return 'calculator';
+    return 'plan';
   });
   const [tempUnit, setTempUnit] = useState<TempUnit>(() => {
     try {
@@ -163,19 +172,18 @@ export default function App() {
 
   useEffect(() => {
     const handleHashChange = () => {
-      const hash = window.location.hash.replace(/^#/, '');
-      if (VALID_TABS.includes(hash)) {
-        setCurrentTab(hash);
-      }
+      const tab = resolveTab(window.location.hash.replace(/^#/, ''));
+      if (tab) setCurrentTab(tab);
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && window.location.hash.replace(/^#/, '') !== currentTab) {
       window.location.hash = currentTab;
     }
+    window.scrollTo?.(0, 0);
   }, [currentTab]);
 
   useEffect(() => {
@@ -199,34 +207,6 @@ export default function App() {
     }
   }, [tempUnit]);
 
-  const [isMoreOpen, setIsMoreOpen] = useState<boolean>(false);
-  const [isMiniBannerDismissed, setIsMiniBannerDismissed] = useState<boolean>(false);
-
-  // Reset dismissed banner if user navigates to tracker
-  useEffect(() => {
-    if (currentTab === 'tracker') {
-      setIsMiniBannerDismissed(false);
-    }
-  }, [currentTab]);
-
-  // Sync currentTab with URL hash for easy mobile sharing & browser back/forward
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.location.hash.replace(/^#/, '') !== currentTab) {
-      window.location.hash = currentTab;
-    }
-  }, [currentTab]);
-
-  useEffect(() => {
-    const handleHashChange = () => {
-      const hash = window.location.hash.replace(/^#/, '');
-      if (VALID_TABS.includes(hash)) {
-        setCurrentTab(hash);
-      }
-    };
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
-
   // Load / save active session and log history from localStorage
   const [logs, setLogs] = useState<BakeSession[]>(() => {
     try {
@@ -242,8 +222,7 @@ export default function App() {
   // reload, screen lock, or re-open from the home screen keeps both.
   const runtime = useBakeRuntime(activeSession.id);
 
-  const mobileBakeTab = () =>
-    typeof window !== 'undefined' && window.matchMedia(MOBILE_VIEWPORT_QUERY).matches ? NOW_TAB : 'tracker';
+  const mobileBakeTab = () => 'bake';
 
   useEffect(() => {
     try {
@@ -387,7 +366,7 @@ export default function App() {
   ) => {
     setCalculatorFlourGrams(flourGrams);
     setCalculatorStartingVolumeMl(startingVolumeMl);
-    setCurrentTab(initialMode === 'ddt' ? 'ddt' : 'calculator');
+    setCurrentTab(initialMode === 'ddt' ? 'ddt' : 'plan');
   };
 
   return (
@@ -401,11 +380,25 @@ export default function App() {
         hasActiveSession={activeSession.status === 'in_progress'}
         theme={theme}
         setTheme={setTheme}
+        primaryTabs={PRIMARY_TABS}
+        activePrimary={SUB_SCREENS[currentTab]?.parent ?? currentTab}
       />
 
       {/* Main Content Area */}
       <main key={currentTab} className="view-in flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 pt-3 sm:pt-6 pb-36 sm:pb-20">
-        {currentTab === 'calculator' && (
+        {SUB_SCREENS[currentTab] && (
+          <button
+            type="button"
+            onClick={() => setCurrentTab(SUB_SCREENS[currentTab].parent)}
+            className="mb-3 -ml-1 inline-flex items-center gap-1 text-sm font-semibold text-amber-700 dark:text-amber-400 cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            {PRIMARY_TABS.find((t) => t.id === SUB_SCREENS[currentTab].parent)?.label}
+          </button>
+        )}
+
+        {currentTab === 'plan' && (
+          <div className="space-y-3">
           <CalculatorTab
             tempUnit={tempUnit}
             initialDoughTempF={calculatorDoughTempF}
@@ -416,7 +409,15 @@ export default function App() {
             onNavigateToDDT={() => setCurrentTab('ddt')}
             noticeMessage={ddtAppliedNotice}
             onClearNotice={() => setDdtAppliedNotice(null)}
+            extraResult={(doughTempF) => (
+              <WaterTempInline doughTempF={doughTempF} tempUnit={tempUnit} onOpenDetails={() => setCurrentTab('ddt')} />
+            )}
           />
+          <div className="max-w-xl mx-auto flex justify-center gap-5 text-xs font-semibold text-amber-700 dark:text-amber-400">
+            <button type="button" className="cursor-pointer" onClick={() => setCurrentTab('recipe')}>Recipe &amp; vessel ›</button>
+            <button type="button" className="cursor-pointer" onClick={() => setCurrentTab('references')}>Help ›</button>
+          </div>
+          </div>
         )}
 
         {currentTab === 'ddt' && (
@@ -429,13 +430,13 @@ export default function App() {
                 const displayVal = tempUnit === 'F' ? `${val}°F` : `${fahrenheitToCelsius(val)}°C`;
                 setDdtAppliedNotice(`Applied ${displayVal} as Dough Temperature! Target rise set to ${getGuideForTemperature(val).targetRise}%.`);
                 setTimeout(() => setDdtAppliedNotice(null), 6000);
-                setCurrentTab('calculator');
+                setCurrentTab('plan');
               }}
             />
           </div>
         )}
 
-        {currentTab === 'now' && (
+        {currentTab === 'bake' && (
           <NowScreen
             session={activeSession}
             setSession={setActiveSession}
@@ -443,7 +444,8 @@ export default function App() {
             runtime={runtime}
             onSaveToLog={handleSaveToLog}
             onOpenSteps={() => setCurrentTab('tracker')}
-            onStartNewBake={() => setCurrentTab('calculator')}
+            onOpenCheck={() => setCurrentTab('bulk-o-matic')}
+            onStartNewBake={() => setCurrentTab('plan')}
           />
         )}
 
@@ -460,7 +462,7 @@ export default function App() {
 
         {currentTab === 'bulk-o-matic' && (
           <BulkOMaticTab
-            onProceedToShape={() => setCurrentTab('tracker')}
+            onProceedToShape={() => setCurrentTab('bake')}
           />
         )}
 
@@ -488,154 +490,32 @@ export default function App() {
         {currentTab === 'references' && <ReferencesTab />}
       </main>
 
-      {/* Mobile Sticky Navigation Bottom Dock: one primary bake surface plus one secondary entry point */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-stone-50/95 dark:bg-stone-950/95 backdrop-blur-xl border-t border-stone-200/80 dark:border-stone-800/80 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-1.5 flex items-stretch gap-2 shadow-2xl">
-        <button
-          type="button"
-          onClick={() => {
-            setCurrentTab(NOW_TAB);
-            setIsMoreOpen(false);
-          }}
-          aria-current={currentTab === NOW_TAB ? 'page' : undefined}
-          className={`relative flex-1 h-[52px] rounded-xl flex items-center justify-center gap-2 transition-all touch-manipulation cursor-pointer ${
-            currentTab === NOW_TAB
-              ? 'bg-amber-500 text-stone-950 font-bold shadow-sm'
-              : 'bg-stone-200/60 dark:bg-stone-900 text-stone-600 dark:text-stone-300 active:bg-stone-300/70 dark:active:bg-stone-800'
-          }`}
-        >
-          <Clock className={`w-5 h-5 ${currentTab === NOW_TAB ? 'stroke-[2.5px]' : 'stroke-2'}`} />
-          <span className="text-sm font-bold">Now</span>
-          {activeSession.status === 'in_progress' && (
-            <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={() => setIsMoreOpen(true)}
-          aria-current={currentTab !== NOW_TAB ? 'page' : undefined}
-          className={`relative w-[104px] h-[52px] rounded-xl flex items-center justify-center gap-1.5 transition-all touch-manipulation cursor-pointer ${
-            currentTab !== NOW_TAB
-              ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 font-bold'
-              : 'bg-stone-200/60 dark:bg-stone-900 text-stone-600 dark:text-stone-300 active:bg-stone-300/70 dark:active:bg-stone-800'
-          }`}
-        >
-          <MoreHorizontal className="w-5 h-5" />
-          <span className="text-sm font-semibold">More</span>
-        </button>
-      </div>
-
-      {/* Mobile "More" Drawer Bottom Sheet */}
-      {isMoreOpen && (
-        <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end animate-fade-in">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-stone-950/50 dark:bg-stone-950/80 backdrop-blur-xs transition-opacity"
-            onClick={() => setIsMoreOpen(false)}
-          />
-
-          {/* Drawer content */}
-          <div className="relative bg-white dark:bg-stone-950 border-t border-stone-200 dark:border-stone-800 rounded-t-3xl p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
-            {/* Grab Handle */}
-            <div className="w-12 h-1.5 bg-stone-300 dark:bg-stone-800 rounded-full mx-auto" />
-
-            <div className="flex items-center justify-between pb-2 border-b border-stone-100 dark:border-stone-800">
-              <div className="flex items-center gap-2">
-                <span className="font-serif text-lg font-bold text-stone-900 dark:text-amber-100">More Baking Tools</span>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setIsMoreOpen(false)}
-                className="w-8 h-8 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
-
-            <div className="space-y-2">
-              {SECONDARY_ENTRIES.map((entry) => {
-                const Icon = entry.icon;
-                const isActive = currentTab === entry.id;
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    onClick={() => {
-                      setCurrentTab(entry.id);
-                      setIsMoreOpen(false);
-                    }}
-                    className={`w-full p-3.5 rounded-2xl border text-left flex items-center justify-between transition-all cursor-pointer ${
-                      isActive
-                        ? 'bg-amber-500/15 border-amber-500/50 text-amber-950 dark:text-white'
-                        : 'bg-stone-50 dark:bg-stone-900/80 border-stone-200/80 dark:border-stone-800 text-stone-700 dark:text-stone-200 active:bg-stone-100 hover:bg-stone-100 dark:hover:bg-stone-850'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 shrink-0 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/30">
-                        <Icon className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="font-bold text-sm text-stone-900 dark:text-white">{entry.label}</div>
-                        <div className="text-xs text-stone-500 dark:text-stone-400">{entry.description}</div>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 shrink-0 text-stone-400 dark:text-stone-500" />
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Quick Theme & Temp Unit in Sheet */}
-            <div className="space-y-2 pt-2">
-              <div className="p-3 bg-stone-50 dark:bg-stone-900/60 rounded-2xl border border-stone-200/80 dark:border-stone-800 flex items-center justify-between text-xs">
-                <span className="text-stone-700 dark:text-stone-300 font-medium">Appearance Theme:</span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                  className="h-8 gap-1.5 bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-800 dark:text-amber-300"
-                >
-                  {theme === 'dark' ? (
-                    <>
-                      <Sun className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Dark Theme</span>
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="w-3.5 h-3.5 text-stone-600" />
-                      <span>Light Theme</span>
-                    </>
-                  )}
-                </Button>
-              </div>
-
-              <div className="p-3 bg-stone-50 dark:bg-stone-900/60 rounded-2xl border border-stone-200/80 dark:border-stone-800 flex items-center justify-between text-xs">
-                <span className="text-stone-700 dark:text-stone-300 font-medium">Temperature Display Unit:</span>
-                <div className="inline-flex rounded-lg p-0.5 bg-stone-200/80 dark:bg-stone-900 border border-stone-300/80 dark:border-stone-700">
-                  <button
-                    type="button"
-                    onClick={() => setTempUnit('F')}
-                    className={`px-3 py-1 rounded text-xs font-mono font-bold transition-all cursor-pointer ${
-                      tempUnit === 'F' ? 'bg-amber-500 text-stone-950 shadow-xs' : 'text-stone-600 dark:text-stone-400'
-                    }`}
-                  >
-                    °F
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTempUnit('C')}
-                    className={`px-3 py-1 rounded text-xs font-mono font-bold transition-all cursor-pointer ${
-                      tempUnit === 'C' ? 'bg-amber-500 text-stone-950 shadow-xs' : 'text-stone-600 dark:text-stone-400'
-                    }`}
-                  >
-                    °C
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Mobile dock: the three screens */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-stone-50/95 dark:bg-stone-950/95 backdrop-blur-xl border-t border-stone-200/80 dark:border-stone-800/80 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-1.5 flex items-stretch gap-2 shadow-2xl">
+        {PRIMARY_TABS.map((tab) => {
+          const Icon = tab.icon;
+          const active = (SUB_SCREENS[currentTab]?.parent ?? currentTab) === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setCurrentTab(tab.id)}
+              aria-current={active ? 'page' : undefined}
+              className={`relative flex-1 h-[52px] rounded-xl flex items-center justify-center gap-2 transition-all touch-manipulation cursor-pointer ${
+                active
+                  ? 'bg-amber-500 text-stone-950 font-bold shadow-sm'
+                  : 'bg-stone-200/60 dark:bg-stone-900 text-stone-600 dark:text-stone-300 active:bg-stone-300/70 dark:active:bg-stone-800'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span className="text-sm font-bold">{tab.label}</span>
+              {tab.id === 'bake' && activeSession.status === 'in_progress' && (
+                <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Footer */}
       <footer className="hidden md:block py-6 text-center text-xs text-stone-500 dark:text-stone-400">
