@@ -161,16 +161,18 @@ export function CalculatorTab({
   onStartBakeWithValues,
 }: CalculatorTabProps) {
   const [doughTempF, setDoughTempF] = useState<number>(initialDoughTempF ?? 75);
-  const [totalFlourG, setTotalFlourG] = usePersistentState<number>('ferment_total_flour_g', BASE_RECIPE.totalFlourG);
+  const [baseFlourG, setBaseFlourG] = usePersistentState<number>('ferment_base_flour_g', BASE_RECIPE.baseFlourG);
+  const [baseWaterG, setBaseWaterG] = usePersistentState<number>('ferment_base_water_g', BASE_RECIPE.baseWaterG);
+  const [saltG, setSaltG] = usePersistentState<number>('ferment_salt_g', BASE_RECIPE.saltG);
   const [startingVolumeMl, setStartingVolumeMl] = useState<number>(
-    initialStartingVolumeMl ?? calculateStartingVolumeFromFlour(totalFlourG)
+    initialStartingVolumeMl ?? calculateStartingVolumeFromFlour(baseFlourG)
   );
 
   useEffect(() => {
     if (initialDoughTempF !== undefined) setDoughTempF(initialDoughTempF);
   }, [initialDoughTempF]);
   useEffect(() => {
-    if (initialFlourGrams !== undefined) setTotalFlourG(initialFlourGrams);
+    if (initialFlourGrams !== undefined) setBaseFlourG(initialFlourGrams);
   }, [initialFlourGrams]);
   useEffect(() => {
     if (initialStartingVolumeMl !== undefined) setStartingVolumeMl(initialStartingVolumeMl);
@@ -183,7 +185,6 @@ export function CalculatorTab({
   const [proteinBand, setProteinBand] = usePersistentState<ProteinBandId>('ferment_protein_band', 'p12');
   const [speedMode, setSpeedMode] = usePersistentState<SpeedMode>('ferment_speed_mode', 'auto');
   const [manualSpeed, setManualSpeed] = usePersistentState<number>('ferment_manual_speed', 1);
-  const [hydrationPct, setHydrationPct] = usePersistentState<number>('ferment_hydration_pct', BASE_RECIPE.hydrationPct);
   const [starterHydrationPct, setStarterHydrationPct] = usePersistentState<number>(
     'ferment_starter_hydration_pct',
     BASE_RECIPE.starterHydrationPct
@@ -223,21 +224,22 @@ export function CalculatorTab({
   const recipe = useMemo(
     () =>
       buildRecipe({
-        totalFlourG,
-        hydrationPct,
-        saltPct: BASE_RECIPE.saltPct,
+        baseFlourG,
+        baseStarterPct: BASE_RECIPE.baseStarterPct,
+        baseWaterG,
+        saltG,
         starterPct: usedStarterPct,
         starterHydrationPct,
         wholeWheatPct,
       }),
-    [totalFlourG, hydrationPct, usedStarterPct, starterHydrationPct, wholeWheatPct]
+    [baseFlourG, baseWaterG, saltG, usedStarterPct, starterHydrationPct, wholeWheatPct]
   );
 
   const isF = tempUnit === 'F';
   const displayTemp = isF ? doughTempF : fahrenheitToCelsius(doughTempF);
   const setTempFromDisplay = (v: number) => setDoughTempF(isF ? v : celsiusToFahrenheit(v));
-  const handleTotalFlour = (v: number) => {
-    setTotalFlourG(v);
+  const handleBaseFlour = (v: number) => {
+    setBaseFlourG(v);
     setStartingVolumeMl(calculateStartingVolumeFromFlour(v));
   };
 
@@ -398,13 +400,14 @@ export function CalculatorTab({
             <div className="text-sm font-bold">
               Recipe{' '}
               <InfoTip label="About the recipe">
-                Total flour stays {totalFlourG} g counting the flour inside the starter, and hydration stays {hydrationPct}% counting
-                its water, so the dough is the same size at any starter %. Less starter means more flour and water. Change the
-                base in Fine-tune.
+                Based on your house recipe at 20% starter: {Math.round(baseFlourG * (1 - wholeWheatPct / 100))} g bread flour,{' '}
+                {Math.round((baseFlourG * wholeWheatPct) / 100)} g whole wheat, {Math.round(baseFlourG * 0.2)} g starter, {baseWaterG} g
+                water, {saltG} g salt. Other starter amounts keep the same total flour and water (starter’s included), so the dough
+                stays the same size: less starter means more flour and water. Change the base in Fine-tune.
               </InfoTip>
             </div>
             <div className="text-xs text-stone-500 dark:text-stone-400">
-              {hydrationPct}% hydration · {g(recipe.totalDoughG)} dough
+              {recipe.trueHydrationPct.toFixed(1)}% hydration · {g(recipe.totalDoughG)} dough
             </div>
           </div>
           <div className="divide-y divide-stone-100 dark:divide-stone-800">
@@ -428,7 +431,7 @@ export function CalculatorTab({
                   starterPct: usedStarterPct,
                   proofMode,
                   recipe,
-                  hydrationPct,
+                  hydrationPct: Math.round(recipe.trueHydrationPct),
                   starterHydrationPct,
                 })
               }
@@ -452,11 +455,15 @@ export function CalculatorTab({
         </button>
         {showMore && (
           <CardContent className="px-4 pb-4 pt-0 divide-y divide-stone-100 dark:divide-stone-800">
-            <Row label="Total flour" tip="All the flour, including what is in the starter.">
-              <Stepper value={totalFlourG} display={`${totalFlourG}g`} onChange={handleTotalFlour} step={50} min={100} max={4000} label="total flour" />
+            <div className="pb-2 text-xs text-stone-500 dark:text-stone-400">Your base recipe, at 20% starter</div>
+            <Row label="Flour" tip="Bread flour plus whole wheat in the base recipe.">
+              <Stepper value={baseFlourG} display={`${baseFlourG}g`} onChange={handleBaseFlour} step={50} min={100} max={4000} label="base flour" />
             </Row>
-            <Row label="Hydration" tip="All the water over all the flour, starter included.">
-              <Stepper value={hydrationPct} display={`${hydrationPct}%`} onChange={setHydrationPct} step={1} min={55} max={95} label="hydration" />
+            <Row label="Water" tip="Water you add in the base recipe, not counting the starter’s.">
+              <Stepper value={baseWaterG} display={`${baseWaterG}g`} onChange={setBaseWaterG} step={5} min={0} max={4000} label="base water" />
+            </Row>
+            <Row label="Salt">
+              <Stepper value={saltG} display={`${saltG}g`} onChange={setSaltG} step={1} min={0} max={100} label="salt" />
             </Row>
             <Row label="Starter hydration" tip="Water to flour in your starter. 70% means 100 g flour to 70 g water.">
               <Stepper

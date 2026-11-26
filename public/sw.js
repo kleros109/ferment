@@ -5,7 +5,7 @@
 // Bump CACHE_NAME whenever the app shell changes: the module bundle is served
 // cache-first under this name, so an installed home-screen app would otherwise
 // keep the previous shell after an update.
-const CACHE_NAME = 'ferment-v7';
+const CACHE_NAME = 'ferment-v8';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
