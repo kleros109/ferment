@@ -488,49 +488,6 @@ export default function App() {
         {currentTab === 'references' && <ReferencesTab />}
       </main>
 
-      {/* Floating Active Bake Pill for Mobile (Solid, dismissible, high-contrast) */}
-      {activeSession.status === 'in_progress' && currentTab !== 'tracker' && currentTab !== NOW_TAB && !isMiniBannerDismissed && (
-        <div className="md:hidden fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-30 animate-fade-in">
-          <div className="w-full bg-white/95 dark:bg-stone-900/95 border border-amber-500/50 text-stone-900 dark:text-stone-100 p-2.5 rounded-2xl shadow-xl flex items-center justify-between gap-2.5 ring-1 ring-stone-200/80 dark:ring-black/40 backdrop-blur-md">
-            <button
-              type="button"
-              onClick={() => setCurrentTab(NOW_TAB)}
-              className="flex-1 flex items-center gap-2.5 min-w-0 text-left touch-manipulation cursor-pointer"
-            >
-              <Badge variant="emerald" pulseDot className="px-1.5 py-0.5" />
-              <div className="truncate">
-                <div className="text-xs font-bold text-stone-900 dark:text-white truncate">
-                  {activeSession.title || 'Country Loaf'}
-                </div>
-                <div className="text-[10px] text-amber-700 dark:text-amber-300 font-mono">
-                  {tempUnit === 'F' ? `${activeSession.endingDoughTemp}°F` : `${fahrenheitToCelsius(activeSession.endingDoughTemp)}°C`} • Target: +{activeSession.targetRisePercent}% ({activeSession.targetVolumeMl} mL)
-                </div>
-              </div>
-            </button>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <Button
-                size="sm"
-                variant="amber"
-                onClick={() => setCurrentTab('tracker')}
-                className="h-7 px-2.5 text-[11px] font-semibold gap-1"
-              >
-                <span>Resume</span>
-                <ChevronRight className="w-3 h-3" />
-              </Button>
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                onClick={() => setIsMiniBannerDismissed(true)}
-                className="w-7 h-7 rounded-full text-stone-400 hover:text-stone-700 dark:hover:text-white"
-                aria-label="Dismiss banner"
-              >
-                <X className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Mobile Sticky Navigation Bottom Dock: one primary bake surface plus one secondary entry point */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-stone-50/95 dark:bg-stone-950/95 backdrop-blur-xl border-t border-stone-200/80 dark:border-stone-800/80 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-1.5 flex items-stretch gap-2 shadow-2xl">
         <button
@@ -681,41 +638,12 @@ export default function App() {
       )}
 
       {/* Footer */}
-      <footer className="border-t border-stone-200/80 dark:border-stone-800/80 bg-stone-50 dark:bg-stone-900/60 py-6 text-center text-xs text-stone-500 dark:text-stone-400 max-w-7xl w-full mx-auto px-4">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div>
-            <span className="font-semibold text-stone-700 dark:text-stone-300">Ferment</span> — Based on the research and methodology of{' '}
-            <a
-              href="https://thesourdoughjourney.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-amber-700 dark:text-amber-400 hover:underline font-medium"
-            >
-              The Sourdough Journey
-            </a>{' '}
-            by Tom Cucuzza © 2024.
-          </div>
-          <div className="flex items-center gap-4 text-[11px]">
-            <a
-              href="https://wasp.sh/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200 hover:underline"
-            >
-              Wasp Framework
-            </a>
-            <span>•</span>
-            <span className="text-stone-600 dark:text-stone-400">Vercel Ready</span>
-            <span>•</span>
-            <button
-              type="button"
-              onClick={() => setCurrentTab('references')}
-              className="text-amber-700 dark:text-amber-400 hover:underline"
-            >
-              Video Guides
-            </button>
-          </div>
-        </div>
+      <footer className="hidden md:block py-6 text-center text-xs text-stone-500 dark:text-stone-400">
+        Based on{' '}
+        <a href="https://thesourdoughjourney.com/" target="_blank" rel="noopener noreferrer" className="text-amber-700 dark:text-amber-400 hover:underline">
+          The Sourdough Journey
+        </a>{' '}
+        by Tom Cucuzza
       </footer>
     </div>
   );

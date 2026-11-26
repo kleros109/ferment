@@ -1,21 +1,5 @@
-import { useState, useMemo, useEffect, type CSSProperties } from 'react';
-import {
-  Thermometer,
-  Layers,
-  ChevronRight,
-  ChevronDown,
-  ChevronUp,
-  Sparkles,
-  AlertTriangle,
-  Play,
-  Gauge,
-  Waves,
-  Minus,
-  Plus,
-  Info,
-  CheckCircle2,
-  Check
-} from 'lucide-react';
+import { useState, useMemo, useEffect, type ReactNode } from 'react';
+import { Minus, Plus, Play, CheckCircle2, X, ChevronDown, ChevronUp, Waves } from 'lucide-react';
 import { BakeSession, ProofMode, TempUnit } from '../types';
 import {
   fahrenheitToCelsius,
@@ -23,24 +7,22 @@ import {
   getGuideForTemperature,
   calculateStartingVolumeFromFlour,
   calculateTargetVolume,
-  calculateDomeVolume,
 } from '../utils/fermentCalculations';
-import { DOUGH_TEMP_GUIDE } from '../data/sourdoughData';
 import {
   BREAD_CODE_PROTEIN_TARGETS,
   type ProteinBandId,
   calibrateSpeedFactor,
   estimateBulkHours,
   formatHours,
+  suggestStarterPct,
 } from '../utils/bulkTimeEstimator';
 import { usePersistentState } from '../lib/usePersistentState';
-import { BulkTimeCard, type SpeedMode } from './BulkTimeCard';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from './ui/card';
+import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
-import { Badge } from './ui/badge';
 import { Slider } from './ui/slider';
-import { Input } from './ui/input';
-import { Alert, AlertTitle, AlertDescription } from './ui/alert';
+import { InfoTip } from './ui/info-tip';
+
+type SpeedMode = 'auto' | 'manual';
 
 interface CalculatorTabProps {
   tempUnit: TempUnit;
@@ -51,6 +33,8 @@ interface CalculatorTabProps {
   noticeMessage?: string | null;
   onClearNotice?: () => void;
   onNavigateToDDT?: () => void;
+  /** Optional slot under the answer (the Plan screen puts water temp here). */
+  extraResult?: (doughTempF: number) => ReactNode;
   onStartBakeWithValues?: (data: {
     doughTempF: number;
     flourGrams: number;
@@ -62,6 +46,92 @@ interface CalculatorTabProps {
   }) => void;
 }
 
+export function Stepper({
+  value,
+  display,
+  onChange,
+  step,
+  min,
+  max,
+  label,
+}: {
+  value: number;
+  display: string;
+  onChange: (v: number) => void;
+  step: number;
+  min: number;
+  max: number;
+  label: string;
+}) {
+  const round = (v: number) => Math.round(v * 100) / 100;
+  return (
+    <div className="flex items-center gap-1.5">
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label={`Decrease ${label}`}
+        onClick={() => onChange(round(Math.max(min, value - step)))}
+        className="w-9 h-9 rounded-xl"
+      >
+        <Minus className="w-4 h-4" />
+      </Button>
+      <span className="font-mono font-black text-lg text-stone-900 dark:text-stone-100 min-w-[4.5rem] text-center">{display}</span>
+      <Button
+        variant="outline"
+        size="icon"
+        aria-label={`Increase ${label}`}
+        onClick={() => onChange(round(Math.min(max, value + step)))}
+        className="w-9 h-9 rounded-xl"
+      >
+        <Plus className="w-4 h-4" />
+      </Button>
+    </div>
+  );
+}
+
+export function Row({ label, tip, children }: { label: string; tip?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="py-3 first:pt-0 last:pb-0">
+      <div className="flex items-center justify-between gap-3">
+        <div className="text-sm font-semibold text-stone-800 dark:text-stone-200">
+          {label} {tip && <InfoTip label={`About ${label}`}>{tip}</InfoTip>}
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Chips<T extends string | number>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => unknown;
+}) {
+  return (
+    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      {options.map((o) => (
+        <Button
+          key={String(o.value)}
+          size="sm"
+          variant={o.value === value ? 'default' : 'secondary'}
+          onClick={() => onChange(o.value)}
+          className="h-8 text-xs font-semibold"
+        >
+          {o.label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function clockAfter(hours: number): string {
+  return new Date(Date.now() + hours * 3600 * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
 export function CalculatorTab({
   tempUnit,
   initialDoughTempF,
@@ -71,829 +141,300 @@ export function CalculatorTab({
   noticeMessage,
   onClearNotice,
   onNavigateToDDT,
+  extraResult,
   onStartBakeWithValues,
 }: CalculatorTabProps) {
-  const [showReferenceTable, setShowReferenceTable] = useState<boolean>(false);
-
-  // Dough temp state in Fahrenheit internally
   const [doughTempF, setDoughTempF] = useState<number>(initialDoughTempF ?? 75);
   const [flourGrams, setFlourGrams] = useState<number>(initialFlourGrams ?? 500);
   const [startingVolumeMl, setStartingVolumeMl] = useState<number>(initialStartingVolumeMl ?? 750);
-  const [useShorthand, setUseShorthand] = useState<boolean>(true);
-  const [currentDoughVolume, setCurrentDoughVolume] = useState<number>(initialStartingVolumeMl ?? 750);
 
   useEffect(() => {
-    if (initialDoughTempF !== undefined) {
-      setDoughTempF(initialDoughTempF);
-    }
+    if (initialDoughTempF !== undefined) setDoughTempF(initialDoughTempF);
   }, [initialDoughTempF]);
-
   useEffect(() => {
-    if (initialFlourGrams !== undefined) {
-      setFlourGrams(initialFlourGrams);
-    }
+    if (initialFlourGrams !== undefined) setFlourGrams(initialFlourGrams);
   }, [initialFlourGrams]);
-
   useEffect(() => {
-    if (initialStartingVolumeMl !== undefined) {
-      setStartingVolumeMl(initialStartingVolumeMl);
-      setCurrentDoughVolume(initialStartingVolumeMl);
-      setDomeLowPoint(initialStartingVolumeMl - 50);
-      setDomeHighPoint(initialStartingVolumeMl + 50);
-    }
+    if (initialStartingVolumeMl !== undefined) setStartingVolumeMl(initialStartingVolumeMl);
   }, [initialStartingVolumeMl]);
-  
-  // Dome measurement state
-  const [isDomed, setIsDomed] = useState<boolean>(false);
-  const [domeLowPoint, setDomeLowPoint] = useState<number>(700);
-  const [domeHighPoint, setDomeHighPoint] = useState<number>(800);
 
-  // Temperature drift advisor state
-  const [showDriftAdvisor, setShowDriftAdvisor] = useState<boolean>(false);
-  const [mixedTempF, setMixedTempF] = useState<number>(78);
-  const [roomTempF, setRoomTempF] = useState<number>(70);
-
-  // Active guide calculations
-  const currentGuide = useMemo(() => getGuideForTemperature(doughTempF), [doughTempF]);
-
-  // Bulk time estimator inputs (persisted between visits)
   const [starterPct, setStarterPct] = usePersistentState<number>('ferment_starter_pct', 20);
   const [proofMode, setProofMode] = usePersistentState<ProofMode>('ferment_proof_mode', 'fridge');
   const [proteinBand, setProteinBand] = usePersistentState<ProteinBandId>('ferment_protein_band', 'p12');
   const [speedMode, setSpeedMode] = usePersistentState<SpeedMode>('ferment_speed_mode', 'auto');
   const [manualSpeed, setManualSpeed] = usePersistentState<number>('ferment_manual_speed', 1);
+  const [planHours, setPlanHours] = usePersistentState<number>('ferment_plan_hours', 12);
+  const [showMore, setShowMore] = useState(false);
 
+  const guide = useMemo(() => getGuideForTemperature(doughTempF), [doughTempF]);
   const calibration = useMemo(() => calibrateSpeedFactor(logs), [logs]);
   const speedFactor = speedMode === 'auto' ? calibration.factor : manualSpeed;
 
-  // Fridge proof: Tom's temperature-based target. Counter proof: Bread Code protein-based target.
   const targetRise =
     proofMode === 'fridge'
-      ? currentGuide.targetRise
+      ? guide.targetRise
       : BREAD_CODE_PROTEIN_TARGETS.find((b) => b.id === proteinBand)?.targetRise ?? 50;
 
-  const bulkEstimate = useMemo(
+  const target = useMemo(() => calculateTargetVolume(startingVolumeMl, targetRise, 50), [startingVolumeMl, targetRise]);
+  const estimate = useMemo(
     () => estimateBulkHours({ doughTempF, starterPct, targetRisePct: targetRise, speedFactor }),
     [doughTempF, starterPct, targetRise, speedFactor]
   );
-
-  // Target volume calculation
-  const targetCalc = useMemo(
-    () => calculateTargetVolume(startingVolumeMl, targetRise, 50),
-    [startingVolumeMl, targetRise]
+  const suggestion = useMemo(
+    () => suggestStarterPct({ doughTempF, availableHours: planHours, targetRisePct: targetRise, speedFactor }),
+    [doughTempF, planHours, targetRise, speedFactor]
   );
 
-  // Effective volume if domed
-  const effectiveCurrentVolume = useMemo(() => {
-    if (!isDomed) return currentDoughVolume;
-    return calculateDomeVolume(domeLowPoint, domeHighPoint);
-  }, [isDomed, currentDoughVolume, domeLowPoint, domeHighPoint]);
+  const isF = tempUnit === 'F';
+  const displayTemp = isF ? doughTempF : fahrenheitToCelsius(doughTempF);
+  const fmtTemp = (f: number) => (isF ? `${f}°F` : `${fahrenheitToCelsius(f)}°C`);
 
-  // Current % rise achieved
-  const currentRisePercent = useMemo(() => {
-    if (startingVolumeMl <= 0) return 0;
-    const rise = ((effectiveCurrentVolume - startingVolumeMl) / startingVolumeMl) * 100;
-    return Math.max(0, Math.round(rise));
-  }, [effectiveCurrentVolume, startingVolumeMl]);
-
-  // Progress to bulk cutoff target
-  const progressToTarget = useMemo(() => {
-    if (targetRise <= 0) return 0;
-    const p = (currentRisePercent / targetRise) * 100;
-    return Math.min(150, Math.round(p));
-  }, [currentRisePercent, targetRise]);
-
-  // Slider conversions
-  const minTemp = tempUnit === 'F' ? 65 : 18;
-  const maxTemp = tempUnit === 'F' ? 82 : 28;
-  const displayTemp = tempUnit === 'F' ? doughTempF : fahrenheitToCelsius(doughTempF);
-  const displayTempStep = tempUnit === 'F' ? 1 : 0.5;
-
-  const handleTempSlider = (val: number) => {
-    if (tempUnit === 'F') {
-      setDoughTempF(val);
-    } else {
-      setDoughTempF(celsiusToFahrenheit(val));
-    }
-  };
-
-  const handleFlourChange = (grams: number) => {
-    setFlourGrams(grams);
-    if (useShorthand) {
-      const vol = calculateStartingVolumeFromFlour(grams);
-      setStartingVolumeMl(vol);
-      setCurrentDoughVolume(vol);
-      setDomeLowPoint(vol - 50);
-      setDomeHighPoint(vol + 50);
-    }
+  const setTempFromDisplay = (v: number) => setDoughTempF(isF ? v : celsiusToFahrenheit(v));
+  const handleFlour = (g: number) => {
+    setFlourGrams(g);
+    setStartingVolumeMl(calculateStartingVolumeFromFlour(g));
   };
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-
+    <div className="max-w-xl mx-auto space-y-4">
       {noticeMessage && (
-        <Alert variant="emerald" className="shadow-xs animate-fade-in flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span className="text-xs font-semibold">{noticeMessage}</span>
-          </div>
+        <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" /> {noticeMessage}
+          </span>
           {onClearNotice && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onClearNotice}
-              className="w-6 h-6 rounded-md hover:bg-emerald-200/50 dark:hover:bg-emerald-900/50 text-xs font-bold"
-            >
-              ✕
-            </Button>
+            <button type="button" aria-label="Dismiss" onClick={onClearNotice} className="p-1 cursor-pointer">
+              <X className="w-3.5 h-3.5" />
+            </button>
           )}
-        </Alert>
+        </div>
       )}
 
-      {/* Main Grid: Inputs on Left, Vessel Visualizer on Right */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
-        
-        {/* Left Column: Factor 1 & Factor 2 Controls + Results */}
-        <div className="lg:col-span-7 space-y-5">
-          
-          {/* Factor 1: Dough Temperature */}
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="p-2.5 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-400 shrink-0 shadow-2xs">
-                    <Thermometer className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-sm sm:text-base">
-                      Factor 1: Dough Temperature
-                    </CardTitle>
-                  </div>
-                </div>
-
-                {/* Stepper & Big Temperature Readout */}
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => handleTempSlider(Math.max(minTemp, displayTemp - displayTempStep))}
-                    aria-label="Decrease temperature"
-                    className="w-8 h-8 sm:w-9 sm:h-9"
-                  >
-                    <Minus className="w-4 h-4" />
-                  </Button>
-                  <div className="text-center min-w-[4.8rem] sm:min-w-[5.6rem]">
-                    <span className="font-mono text-2xl sm:text-3xl font-black text-amber-700 dark:text-amber-400 leading-none">
-                      {displayTemp}°{tempUnit}
-                    </span>
-                    <p className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">
-                      ({tempUnit === 'F' ? `${fahrenheitToCelsius(doughTempF)}°C` : `${doughTempF}°F`})
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => handleTempSlider(Math.min(maxTemp, displayTemp + displayTempStep))}
-                    aria-label="Increase temperature"
-                    className="w-8 h-8 sm:w-9 sm:h-9"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-            </CardHeader>
-
-            <CardContent className="space-y-4">
-              {/* Interactive Slider */}
-              <div className="space-y-1.5 pt-1">
-                <Slider
-                  min={minTemp}
-                  max={maxTemp}
-                  step={displayTempStep}
-                  value={displayTemp}
-                  onValueChange={handleTempSlider}
-                  aria-label="Dough temperature"
-                />
-                <div className="flex justify-between text-[10px] sm:text-[11px] text-stone-500 dark:text-stone-400 font-mono select-none px-1">
-                  <span>{tempUnit === 'F' ? '65°' : '18°'}</span>
-                  <span>{tempUnit === 'F' ? '70°' : '21°'}</span>
-                  <span className="font-bold text-amber-800 dark:text-amber-400">{tempUnit === 'F' ? '75°' : '24°'}</span>
-                  <span>{tempUnit === 'F' ? '78°' : '25.5°'}</span>
-                  <span>{tempUnit === 'F' ? '82°' : '28°'}</span>
-                </div>
-              </div>
-
-              {/* Quick Temp Preset Pills */}
-              <div className="grid grid-cols-5 gap-1.5 pt-1">
-                {[65, 70, 75, 78, 80].map((tF) => {
-                  const isSelected = Math.round(doughTempF) === tF;
-                  const displayValue = tempUnit === 'F' ? `${tF}°` : `${fahrenheitToCelsius(tF)}°`;
-                  return (
-                    <Button
-                      key={tF}
-                      size="sm"
-                      variant={isSelected ? 'default' : 'secondary'}
-                      onClick={() => setDoughTempF(tF)}
-                      className={`h-8 font-mono text-xs font-bold transition-all ${
-                        isSelected
-                          ? 'shadow-xs ring-1 ring-amber-500'
-                          : 'border border-stone-200/80 dark:border-stone-800'
-                      }`}
-                    >
-                      {displayValue}
-                    </Button>
-                  );
-                })}
-              </div>
-
-              {/* Quick link to DDT Calculator */}
-              <div className="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-stone-800 text-xs">
-                <span className="text-stone-500 dark:text-stone-400 text-[11px]">Need to hit {displayTemp}°{tempUnit}?</span>
-                <Button
-                  variant="link"
-                  size="sm"
-                  onClick={() => onNavigateToDDT?.()}
-                  className="gap-1 text-amber-700 dark:text-amber-400 font-semibold"
-                >
-                  <Waves className="w-3.5 h-3.5" />
-                  <span>Calculate Water Temp</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </Button>
-              </div>
-
-              {/* Warm Dough Notice if >= 76°F */}
-              {doughTempF >= 76 && proofMode === 'fridge' && (
-                <Alert variant="amber">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  <AlertTitle className="text-xs font-bold text-amber-950 dark:text-amber-200">
-                    Warm Dough Advisory
-                  </AlertTitle>
-                  <AlertDescription className="text-xs text-amber-900 dark:text-amber-300">
-                    Dough at {doughTempF}°F retains thermal mass and continues fermenting rapidly in the fridge for 8-10 hours. Stop early at +{targetRise}% rise!
-                  </AlertDescription>
-                </Alert>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Factor 2: Starting Volume & Flour Weight */}
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200 shrink-0 shadow-2xs">
-                    <Layers className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-sm sm:text-base">
-                      Factor 2: Starting Volume
-                    </CardTitle>
-                  </div>
-                </div>
-                <Button
-                  variant="link"
-                  size="sm"
-                  onClick={() => setUseShorthand(!useShorthand)}
-                  className="text-xs text-amber-700 dark:text-amber-400 font-semibold"
-                >
-                  {useShorthand ? 'Enter Manual mL' : 'Use Flour × 1.5'}
-                </Button>
-              </div>
-            </CardHeader>
-
-            <CardContent>
-              {useShorthand ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-medium text-stone-700 dark:text-stone-300">
-                      Total Dry Flour Weight:
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        variant="outline"
-                        size="icon-sm"
-                        onClick={() => handleFlourChange(Math.max(200, flourGrams - 50))}
-                        className="w-8 h-8 rounded-lg"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </Button>
-                      <Input
-                        type="number"
-                        min={200}
-                        max={4000}
-                        step={50}
-                        value={flourGrams}
-                        onChange={(e) => handleFlourChange(Math.max(0, parseInt(e.target.value) || 0))}
-                        className="w-20 h-8 px-2 py-1 text-center font-mono font-bold text-stone-900 dark:text-stone-100"
-                      />
-                      <Button
-                        variant="outline"
-                        size="icon-sm"
-                        onClick={() => handleFlourChange(Math.min(4000, flourGrams + 50))}
-                        className="w-8 h-8 rounded-lg"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </Button>
-                      <span className="text-xs text-stone-500 dark:text-stone-400 font-medium">grams</span>
-                    </div>
-                  </div>
-
-                  {/* Loaf presets */}
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { label: '1 Loaf', flour: 500, vol: '750 mL' },
-                      { label: '2 Loaves', flour: 1000, vol: '1,500 mL' },
-                      { label: '3 Loaves', flour: 1500, vol: '2,250 mL' },
-                    ].map((preset) => {
-                      const isSelected = flourGrams === preset.flour;
-                      return (
-                        <button
-                          key={preset.flour}
-                          type="button"
-                          onClick={() => handleFlourChange(preset.flour)}
-                          className={`py-2 px-2 rounded-xl text-xs text-center border transition-all touch-manipulation cursor-pointer ${
-                            isSelected
-                              ? 'bg-amber-600 dark:bg-amber-500 text-white dark:text-stone-950 border-amber-600 dark:border-amber-500 font-bold shadow-xs'
-                              : 'bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700'
-                          }`}
-                        >
-                          <div className="font-bold">{preset.label}</div>
-                          <div className="text-[10px] opacity-80 font-mono">{preset.flour}g = {preset.vol}</div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="px-3 py-2 bg-amber-50/80 dark:bg-amber-950/40 rounded-xl border border-amber-200/80 dark:border-amber-800/60 text-xs flex items-center justify-between">
-                    <span className="text-stone-600 dark:text-stone-300">Shorthand ({flourGrams}g × 1.5):</span>
-                    <span className="font-mono font-bold text-amber-900 dark:text-amber-400">
-                      {startingVolumeMl} mL Starting Volume
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <label className="text-xs font-medium text-stone-700 dark:text-stone-300">
-                    Measured Starting Volume (in container mL markers):
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={() => {
-                        const v = Math.max(200, startingVolumeMl - 25);
-                        setStartingVolumeMl(v);
-                        setCurrentDoughVolume(v);
-                      }}
-                      className="w-10 h-10 rounded-xl"
-                    >
-                      <Minus className="w-4 h-4" />
-                    </Button>
-                    <Input
-                      type="number"
-                      min={200}
-                      max={5000}
-                      step={25}
-                      value={startingVolumeMl}
-                      onChange={(e) => {
-                        const v = Math.max(0, parseInt(e.target.value) || 0);
-                        setStartingVolumeMl(v);
-                        setCurrentDoughVolume(v);
-                      }}
-                      className="flex-1 h-10 font-mono font-bold text-center text-base"
-                    />
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={() => {
-                        const v = Math.min(5000, startingVolumeMl + 25);
-                        setStartingVolumeMl(v);
-                        setCurrentDoughVolume(v);
-                      }}
-                      className="w-10 h-10 rounded-xl"
-                    >
-                      <Plus className="w-4 h-4" />
-                    </Button>
-                    <span className="text-sm font-semibold text-stone-600 dark:text-stone-400">mL</span>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <BulkTimeCard
-            tempUnit={tempUnit}
-            doughTempF={doughTempF}
-            flourGrams={flourGrams}
-            starterPct={starterPct}
-            setStarterPct={setStarterPct}
-            proofMode={proofMode}
-            setProofMode={setProofMode}
-            proteinBand={proteinBand}
-            setProteinBand={setProteinBand}
-            targetRisePct={targetRise}
-            estimate={bulkEstimate}
-            calibration={calibration}
-            speedMode={speedMode}
-            setSpeedMode={setSpeedMode}
-            manualSpeed={manualSpeed}
-            setManualSpeed={setManualSpeed}
-            speedFactor={speedFactor}
-          />
-
-          {/* Results Card: Target % Rise & Cutoff Volume */}
-          <Card className="bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 border-stone-200/90 dark:border-stone-800 shadow-sm dark:shadow-md">
-            <CardHeader className="pb-3 border-b border-stone-100 dark:border-stone-800">
-              <div className="flex items-center justify-between">
-                <Badge variant="amber" className="font-mono text-[11px] font-bold uppercase tracking-wider">
-                  Calculated Fermentation Target
-                </Badge>
-                <span className="text-xs text-stone-500 dark:text-stone-400 font-mono">
-                  ~{formatHours(bulkEstimate.hours)} at {starterPct}% starter
-                </span>
-              </div>
-            </CardHeader>
-
-            <CardContent className="pt-4 space-y-4">
-              <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                <div className="p-3.5 bg-stone-50 dark:bg-stone-800/80 rounded-2xl border border-stone-200 dark:border-stone-700/60 flex flex-col justify-between">
-                  <div className="text-xs text-stone-500 dark:text-stone-400 font-medium mb-1">Target % Rise</div>
-                  <div className="font-mono text-3xl sm:text-4xl font-black text-amber-700 dark:text-amber-400 leading-none">
-                    +{targetRise}%
-                  </div>
-                  <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-2 font-mono">
-                    {proofMode === 'fridge' ? `At ${displayTemp}°${tempUnit} dough temp` : 'Counter proof, by flour protein'}
-                  </div>
-                </div>
-
-                <div className="p-3.5 bg-stone-50 dark:bg-stone-800/80 rounded-2xl border border-stone-200 dark:border-stone-700/60 flex flex-col justify-between">
-                  <div className="text-xs text-stone-500 dark:text-stone-400 font-medium mb-1">Cutoff Volume</div>
-                  <div className="font-mono text-3xl sm:text-4xl font-black text-emerald-700 dark:text-emerald-400 leading-none">
-                    {targetCalc.rounded}
-                    <span className="text-sm font-normal text-stone-600 dark:text-stone-300 ml-1">mL</span>
-                  </div>
-                  <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-2 font-mono">
-                    Exact: {targetCalc.exact} mL
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
-                <div className="text-xs text-stone-600 dark:text-stone-300 flex items-center gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span>Mark container at <strong className="text-stone-900 dark:text-white font-mono">{targetCalc.rounded} mL</strong> cutoff</span>
-                </div>
-                
-                {onStartBakeWithValues && (
-                  <Button
-                    size="lg"
-                    variant="default"
-                    onClick={() =>
-                      onStartBakeWithValues({
-                        doughTempF,
-                        flourGrams,
-                        startingVolumeMl,
-                        targetRisePercent: targetRise,
-                        targetVolumeMl: targetCalc.rounded,
-                        starterPct,
-                        proofMode,
-                      })
-                    }
-                    className="w-full sm:w-auto text-xs font-bold gap-2 shadow-sm"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>Start & Track Live Bake</span>
-                  </Button>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Right Column: Interactive Fermentation Vessel Visualizer & Dome Helper */}
-        <div className="lg:col-span-5 space-y-5">
-          
-          {/* Visual Vessel Container Card */}
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-base">
-                    Fermentation Vessel Simulator
-                  </CardTitle>
-                  <CardDescription>
-                    Visual straight-sided Cambro / cylinder guide
-                  </CardDescription>
-                </div>
-                <Badge variant="amber" className="font-mono text-xs">
-                  {currentRisePercent}% rise achieved
-                </Badge>
-              </div>
-            </CardHeader>
-
-            <CardContent className="space-y-4">
-              {/* Container Graphic */}
-              <div className="relative w-full max-w-[260px] mx-auto h-72 bg-gradient-to-b from-stone-50 to-stone-100 dark:from-stone-950 dark:to-stone-900 rounded-b-2xl border-4 border-stone-300 dark:border-stone-700 border-t-0 p-2 flex flex-col justify-end shadow-inner overflow-hidden">
-                
-                {/* Milliliter tick marks on the container wall */}
-                <div className="absolute left-2 top-4 bottom-4 w-8 flex flex-col justify-between text-[9px] font-mono text-stone-400 dark:text-stone-500 select-none border-r border-stone-300 dark:border-stone-700 pr-1">
-                  <span>2000 mL</span>
-                  <span>1500 mL</span>
-                  <span>1000 mL</span>
-                  <span>500 mL</span>
-                  <span>0 mL</span>
-                </div>
-
-                {/* Target Cutoff Line */}
-                {startingVolumeMl > 0 && targetCalc.rounded > 0 && (
-                  <div
-                    className="absolute left-10 right-2 border-b-2 border-dashed border-red-500 z-20 flex items-center justify-end pr-1 transition-all duration-300"
-                    style={{
-                      bottom: `${Math.min(95, Math.max(10, (targetCalc.rounded / 2000) * 100))}%`,
-                    }}
-                  >
-                    <span className="text-[10px] font-mono font-bold bg-red-100 dark:bg-red-950/90 text-red-700 dark:text-red-300 border border-red-300/60 dark:border-red-800 px-1.5 py-0.5 rounded shadow-xs">
-                      TARGET: {targetCalc.rounded} mL (+{targetRise}%)
-                    </span>
-                  </div>
-                )}
-
-                {/* Initial Starting Line */}
-                {startingVolumeMl > 0 && (
-                  <div
-                    className="absolute left-10 right-2 border-b-2 border-emerald-500 z-10 flex items-center justify-end pr-1 transition-all duration-300"
-                    style={{
-                      bottom: `${Math.min(90, Math.max(8, (startingVolumeMl / 2000) * 100))}%`,
-                    }}
-                  >
-                    <span className="text-[10px] font-mono font-medium bg-emerald-100 dark:bg-emerald-950/90 text-emerald-800 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-800 px-1 py-0.5 rounded">
-                      START: {startingVolumeMl} mL
-                    </span>
-                  </div>
-                )}
-
-                {/* Rising Dough Visual Block */}
-                <div
-                  className="w-full bg-gradient-to-t from-amber-200 via-amber-100 to-amber-50 dark:from-amber-600/50 dark:via-amber-500/40 dark:to-amber-400/30 rounded-b-xl border-t-2 border-amber-400/80 dark:border-amber-400 shadow-inner relative transition-all duration-300 flex items-center justify-center"
-                  style={{
-                    height: `${Math.min(95, Math.max(5, (effectiveCurrentVolume / 2000) * 100))}%`,
-                  }}
-                >
-                  {/* Surface bubbles texture */}
-                  <div className="absolute top-1 left-4 w-3 h-3 rounded-full bg-white/70 border border-amber-300" />
-                  <div className="absolute top-2 right-6 w-2 h-2 rounded-full bg-white/70 border border-amber-300" />
-                  <div className="absolute top-3 left-16 w-2.5 h-2.5 rounded-full bg-white/80 border border-amber-300" />
-                  
-                  {/* Dough Dome indicator */}
-                  {isDomed && (
-                    <div className="absolute -top-3 left-1/4 right-1/4 h-3 bg-amber-100 rounded-t-full border-t border-amber-300" />
-                  )}
-
-                  <div className="text-center px-2 py-1 bg-stone-900/80 backdrop-blur-sm rounded-lg text-white font-mono text-xs shadow-xs">
-                    {effectiveCurrentVolume} mL
-                    {isDomed && <span className="block text-[9px] text-amber-300">(Dome Avg)</span>}
-                  </div>
-                </div>
-              </div>
-
-              {/* Current Volume Interactive Slider */}
-              {!isDomed ? (
-                <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-stone-600 dark:text-stone-300 font-medium">Current Measured Volume:</span>
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        variant="outline"
-                        size="icon-sm"
-                        onClick={() => setCurrentDoughVolume(Math.max(startingVolumeMl, currentDoughVolume - 25))}
-                        aria-label="Decrease volume"
-                        className="w-7 h-7 rounded-lg"
-                      >
-                        <Minus className="w-3 h-3" />
-                      </Button>
-                      <span className="font-mono font-black text-sm text-stone-900 dark:text-stone-100 min-w-[3.5rem] text-center">{currentDoughVolume} mL</span>
-                      <Button
-                        variant="outline"
-                        size="icon-sm"
-                        onClick={() => setCurrentDoughVolume(Math.min(4000, currentDoughVolume + 25))}
-                        aria-label="Increase volume"
-                        className="w-7 h-7 rounded-lg"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </Button>
-                    </div>
-                  </div>
-                  <Slider
-                    min={startingVolumeMl}
-                    max={Math.max(startingVolumeMl * 2.2, targetCalc.rounded + 200)}
-                    step={25}
-                    value={currentDoughVolume}
-                    onValueChange={setCurrentDoughVolume}
-                    aria-label="Current dough volume"
-                  />
-                </div>
-              ) : null}
-
-              {/* Target Progress Bar */}
-              <div className="space-y-1.5 pt-1">
-                <div className="flex justify-between text-xs font-medium">
-                  <span className="text-stone-600 dark:text-stone-300">Progress to Bulk Cutoff:</span>
-                  <span className="font-mono text-stone-900 dark:text-stone-100 font-bold">{progressToTarget}%</span>
-                </div>
-                <div className="w-full bg-stone-100 dark:bg-stone-800 rounded-full h-3 overflow-hidden border border-stone-200 dark:border-stone-700">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ease-out ${
-                      progressToTarget >= 100
-                        ? 'bg-gradient-to-r from-emerald-500 to-emerald-400 animate-pulse'
-                        : progressToTarget >= 80
-                        ? 'bg-gradient-to-r from-amber-500 to-amber-400'
-                        : 'bg-gradient-to-r from-stone-700 to-amber-600/80'
-                    }`}
-                    style={{ width: `${progressToTarget}%` }}
-                  />
-                </div>
-                {progressToTarget >= 100 && (
-                  <p className="text-xs text-emerald-700 dark:text-emerald-300 font-semibold text-center bg-emerald-50 dark:bg-emerald-950/60 p-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
-                    Target reached! Time to cut off bulk fermentation and shape.
-                  </p>
-                )}
-              </div>
-
-              {/* Toggle Dome Compensation Calculator */}
-              <div className="border-t border-stone-200 dark:border-stone-800 pt-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-stone-800 dark:text-stone-200 flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={isDomed}
-                      onChange={(e) => setIsDomed(e.target.checked)}
-                      className="w-4 h-4 rounded accent-amber-600 border-stone-300 dark:border-stone-700 cursor-pointer"
-                    />
-                    <span>Dough is Domed on Top (Step 4 FAQ)</span>
-                  </label>
-                  <span className="text-[11px] text-stone-500 dark:text-stone-400">Split Low/High difference</span>
-                </div>
-
-                {isDomed && (
-                  <div className="mt-3 p-3 bg-stone-50 dark:bg-stone-800/60 rounded-xl border border-stone-200 dark:border-stone-700 space-y-2 text-xs">
-                    <p className="text-stone-600 dark:text-stone-300 text-[11px]">
-                      When dough domes, split the difference between where it touches the wall and the top of the dome.
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="text-stone-500 dark:text-stone-400 block text-[10px]">Low Point (Wall)</label>
-                        <Input
-                          type="number"
-                          step={25}
-                          value={domeLowPoint}
-                          onChange={(e) => setDomeLowPoint(parseInt(e.target.value) || 0)}
-                          className="h-8 text-xs font-mono"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-stone-500 dark:text-stone-400 block text-[10px]">High Point (Dome Apex)</label>
-                        <Input
-                          type="number"
-                          step={25}
-                          value={domeHighPoint}
-                          onChange={(e) => setDomeHighPoint(parseInt(e.target.value) || 0)}
-                          className="h-8 text-xs font-mono"
-                        />
-                      </div>
-                    </div>
-                    <div className="text-right text-[11px] font-mono font-bold text-amber-800 dark:text-amber-400">
-                      Effective Volume: ({domeLowPoint} + {domeHighPoint}) / 2 = {effectiveCurrentVolume} mL
-                    </div>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Temperature Drift Advisor Card */}
-          <Card className="bg-stone-50/80 dark:bg-stone-900/60">
-            <CardContent className="p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between cursor-pointer touch-manipulation" onClick={() => setShowDriftAdvisor(!showDriftAdvisor)}>
-                <div className="flex items-center gap-2">
-                  <Gauge className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">
-                    FAQ: What if my dough temperature drops?
-                  </span>
-                </div>
-                <Button variant="link" size="sm" className="h-auto p-0 text-xs text-amber-700 dark:text-amber-400">
-                  {showDriftAdvisor ? 'Hide' : 'Calculate'}
-                </Button>
-              </div>
-
-              {showDriftAdvisor && (
-                <div className="space-y-3 pt-2 text-xs border-t border-stone-200 dark:border-stone-800">
-                  <p className="text-stone-600 dark:text-stone-300 text-xs leading-relaxed">
-                    If you mix with warm water at 80°F, but your kitchen is 70°F, dough temperature equalizes slowly toward room temperature.
-                    <strong className="text-stone-900 dark:text-stone-100"> Always calibrate target rise based on your ENDING dough temperature.</strong>
-                  </p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-stone-500 dark:text-stone-400 block text-[10px]">Initial Mixed Temp</label>
-                      <Input
-                        type="number"
-                        value={mixedTempF}
-                        onChange={(e) => setMixedTempF(parseInt(e.target.value) || 0)}
-                        className="h-8 text-xs font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-stone-500 dark:text-stone-400 block text-[10px]">Estimated Room Temp</label>
-                      <Input
-                        type="number"
-                        value={roomTempF}
-                        onChange={(e) => setRoomTempF(parseInt(e.target.value) || 0)}
-                        className="h-8 text-xs font-mono"
-                      />
-                    </div>
-                  </div>
-                  <Alert variant="amber">
-                    <Info className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                    <AlertDescription className="text-[11px] font-medium text-amber-950 dark:text-amber-300">
-                      Advice: If ending dough reaches {roomTempF}°F, adjust your target rise from {getGuideForTemperature(mixedTempF).targetRise}% up to {getGuideForTemperature(roomTempF).targetRise}%.
-                    </AlertDescription>
-                  </Alert>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Quick Temperature Reference Table Accordion */}
-          <Card className="overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setShowReferenceTable(!showReferenceTable)}
-              className="w-full p-4 flex items-center justify-between text-left hover:bg-stone-50 dark:hover:bg-stone-800/50 active:bg-stone-50 dark:active:bg-stone-800/50 transition-colors touch-manipulation cursor-pointer"
+      {/* Inputs */}
+      <Card>
+        <CardContent className="p-4 sm:p-5 divide-y divide-stone-100 dark:divide-stone-800">
+          <div className="pb-3">
+            <Row
+              label="Dough temp"
+              tip="Measure the center of the dough with a probe after the last fold. If it drifts, use the ending temperature."
             >
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <span className="text-xs font-bold text-stone-900 dark:text-stone-100">
-                  Reference Guide (16 Temperatures)
-                </span>
+              <Stepper
+                value={displayTemp}
+                display={`${displayTemp}°${tempUnit}`}
+                onChange={setTempFromDisplay}
+                step={isF ? 1 : 0.5}
+                min={isF ? 60 : 15.5}
+                max={isF ? 85 : 29.5}
+                label="dough temperature"
+              />
+            </Row>
+            <Slider
+              min={isF ? 60 : 15.5}
+              max={isF ? 85 : 29.5}
+              step={isF ? 1 : 0.5}
+              value={displayTemp}
+              onValueChange={setTempFromDisplay}
+              aria-label="Dough temperature"
+              className="mt-1"
+            />
+          </div>
+
+          <Row label="Flour" tip="Starting volume is estimated as flour grams × 1.5 mL. 500 g flour ≈ 750 mL.">
+            <Stepper value={flourGrams} display={`${flourGrams}g`} onChange={handleFlour} step={50} min={100} max={4000} label="flour" />
+          </Row>
+
+          <div className="py-3 space-y-2">
+            <Row label="Starter" tip={`Starter weight as a % of flour. ${Math.round((flourGrams * starterPct) / 100)} g starter for ${flourGrams} g flour.`}>
+              <Stepper value={starterPct} display={`${starterPct}%`} onChange={setStarterPct} step={1} min={1} max={30} label="starter" />
+            </Row>
+            <Chips<number>
+              options={[5, 10, 15, 20].map((p) => ({ value: p, label: `${p}%` }))}
+              value={starterPct}
+              onChange={setStarterPct}
+            />
+          </div>
+
+          <div className="pt-3 space-y-2">
+            <Row
+              label="Final proof"
+              tip={
+                proofMode === 'fridge'
+                  ? 'Fridge: target rise comes from Tom Cucuzza’s temperature table. Warm dough stops earlier because it keeps rising while it chills.'
+                  : 'Counter: Tom’s targets assume a fridge proof, so this uses the Bread Code target by flour protein. Proof about 2–3 hours.'
+              }
+            >
+              <span />
+            </Row>
+            <Chips<ProofMode>
+              options={[
+                { value: 'fridge' as ProofMode, label: 'Fridge' },
+                { value: 'counter' as ProofMode, label: 'Counter' },
+              ]}
+              value={proofMode}
+              onChange={setProofMode}
+            />
+            {proofMode === 'counter' && (
+              <div className="space-y-1.5 pt-1">
+                <div className="text-xs text-stone-500 dark:text-stone-400">Flour protein</div>
+                <Chips<ProteinBandId>
+                  options={BREAD_CODE_PROTEIN_TARGETS.map((b) => ({ value: b.id, label: b.label }))}
+                  value={proteinBand}
+                  onChange={setProteinBand}
+                />
               </div>
-              {showReferenceTable ? (
-                <ChevronUp className="w-4 h-4 text-stone-500 dark:text-stone-400" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-stone-500 dark:text-stone-400" />
-              )}
-            </button>
-
-            {showReferenceTable && (
-              <CardContent className="pt-0 space-y-3 border-t border-stone-100 dark:border-stone-800">
-                <div className="overflow-x-auto max-h-56 overflow-y-auto border border-stone-200 dark:border-stone-800 rounded-xl mt-3">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 sticky top-0 font-medium">
-                      <tr>
-                        <th className="p-2.5">Temp</th>
-                        <th className="p-2.5">Target % Rise</th>
-                        <th className="p-2.5">Window</th>
-                        <th className="p-2.5">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-stone-100 dark:divide-stone-800 font-mono">
-                      {DOUGH_TEMP_GUIDE.map((entry) => {
-                        const isSelected = Math.round(doughTempF) === entry.tempF;
-                        return (
-                          <tr
-                            key={entry.tempF}
-                            onClick={() => setDoughTempF(entry.tempF)}
-                            className={`cursor-pointer transition-colors ${
-                              isSelected
-                                ? 'bg-amber-100/80 dark:bg-amber-950/70 font-bold text-amber-900 dark:text-amber-300'
-                                : 'hover:bg-stone-50 dark:hover:bg-stone-800/60 text-stone-700 dark:text-stone-300'
-                            }`}
-                          >
-                            <td className="p-2">
-                              {entry.tempF}°F / {entry.tempC}°C
-                            </td>
-                            <td className="p-2 text-amber-700 dark:text-amber-400 font-bold">
-                              +{entry.targetRise}%
-                            </td>
-                            <td className="p-2 text-stone-500 dark:text-stone-400 text-[11px]">
-                              {entry.approxHours}
-                            </td>
-                            <td className="p-2 font-sans text-[11px] text-amber-600 dark:text-amber-400 font-semibold">
-                              {isSelected ? '✓' : 'Set'}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="text-[11px] text-stone-500 dark:text-stone-400 italic">
-                  * Recipe assumption: 90% Bread Flour, 10% Whole Wheat, 75% Hydration, 20% Starter, 2% Salt.
-                </p>
-              </CardContent>
             )}
-          </Card>
+          </div>
+        </CardContent>
+      </Card>
 
-        </div>
-      </div>
+      {/* Answer */}
+      <Card className="border-amber-300/70 dark:border-amber-700/60">
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <div className="text-xs text-stone-500 dark:text-stone-400">Stop bulk at</div>
+              <div className="font-mono text-3xl font-black text-emerald-700 dark:text-emerald-400 leading-tight">
+                {target.rounded}
+                <span className="text-sm font-semibold ml-1">mL</span>
+              </div>
+              <div className="text-xs text-stone-600 dark:text-stone-300">
+                +{targetRise}% from {startingVolumeMl} mL
+              </div>
+            </div>
+            <div>
+              <div className="text-xs text-stone-500 dark:text-stone-400">
+                Takes about{' '}
+                <InfoTip label="About the time estimate">
+                  From Tom Cucuzza’s measured timetables (66–74°F, 5–20% starter)
+                  {estimate.measured ? '.' : ', stretched beyond what he measured, so treat it as a guess.'} To +75%:{' '}
+                  {formatHours(estimate.hoursTo75)}, to +100%: {formatHours(estimate.hoursTo100)}. End bulk on the mL mark, not the clock.
+                </InfoTip>
+              </div>
+              <div className="font-mono text-3xl font-black text-sky-800 dark:text-sky-300 leading-tight">
+                {formatHours(estimate.hours)}
+                {!estimate.measured && <span className="text-base align-top">*</span>}
+              </div>
+              <div className="text-xs text-stone-600 dark:text-stone-300">done ~{clockAfter(estimate.hours)}</div>
+            </div>
+          </div>
+
+          {extraResult ? (
+            extraResult(doughTempF)
+          ) : (
+            onNavigateToDDT && (
+              <button
+                type="button"
+                onClick={onNavigateToDDT}
+                className="w-full flex items-center justify-between text-xs text-amber-700 dark:text-amber-400 font-semibold cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Waves className="w-3.5 h-3.5" /> Water temp for {fmtTemp(doughTempF)}
+                </span>
+                <span>›</span>
+              </button>
+            )
+          )}
+
+          {onStartBakeWithValues && (
+            <Button
+              size="lg"
+              onClick={() =>
+                onStartBakeWithValues({
+                  doughTempF,
+                  flourGrams,
+                  startingVolumeMl,
+                  targetRisePercent: targetRise,
+                  targetVolumeMl: target.rounded,
+                  starterPct,
+                  proofMode,
+                })
+              }
+              className="w-full gap-2"
+            >
+              <Play className="w-4 h-4 fill-current" /> Start bake
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Fine-tuning, folded away */}
+      <Card>
+        <button
+          type="button"
+          onClick={() => setShowMore(!showMore)}
+          className="w-full p-4 flex items-center justify-between text-sm font-semibold text-stone-700 dark:text-stone-300 cursor-pointer touch-manipulation"
+        >
+          <span>Fine-tune</span>
+          {showMore ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </button>
+        {showMore && (
+          <CardContent className="px-4 pb-4 pt-0 divide-y divide-stone-100 dark:divide-stone-800">
+            <Row label="Starting volume" tip="If you measured the dough in your container, enter that instead of the flour × 1.5 estimate.">
+              <Stepper
+                value={startingVolumeMl}
+                display={`${startingVolumeMl}`}
+                onChange={setStartingVolumeMl}
+                step={25}
+                min={100}
+                max={6000}
+                label="starting volume"
+              />
+            </Row>
+
+            <div className="py-3 space-y-2">
+              <Row
+                label="Starter speed"
+                tip={
+                  calibration.samples.length > 0
+                    ? `From your last ${calibration.samples.length} logged bake${calibration.samples.length > 1 ? 's' : ''}. Below 1× means your starter is faster than Tom’s test starter.`
+                    : 'No logged bakes with mix and bulk-end times yet, so this is 1× (Tom’s test starter). Below 1× means faster.'
+                }
+              >
+                {speedMode === 'manual' ? (
+                  <Stepper value={manualSpeed} display={`${manualSpeed.toFixed(2)}×`} onChange={setManualSpeed} step={0.05} min={0.3} max={3} label="starter speed" />
+                ) : (
+                  <span className="font-mono font-black text-lg">{speedFactor.toFixed(2)}×</span>
+                )}
+              </Row>
+              <Chips<SpeedMode>
+                options={[
+                  { value: 'auto' as SpeedMode, label: 'From log' },
+                  { value: 'manual' as SpeedMode, label: 'Manual' },
+                ]}
+                value={speedMode}
+                onChange={setSpeedMode}
+              />
+            </div>
+
+            <div className="pt-3 space-y-2">
+              <Row label="Hours I have" tip="Works backwards: the starter % that finishes bulk in this many hours.">
+                <Stepper value={planHours} display={`${planHours}h`} onChange={setPlanHours} step={0.5} min={2} max={24} label="hours available" />
+              </Row>
+              {suggestion.kind === 'ok' && (
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span>
+                    Use <strong className="font-mono">{suggestion.starterPct}%</strong> starter
+                    {!suggestion.estimate.measured && '*'}
+                  </span>
+                  <Button size="sm" variant="amber" onClick={() => setStarterPct(suggestion.starterPct)}>
+                    Use
+                  </Button>
+                </div>
+              )}
+              {suggestion.kind === 'too-cold' && (
+                <p className="text-sm text-amber-800 dark:text-amber-300">
+                  Too cold: even {suggestion.maxStarterPct}% takes {formatHours(suggestion.shortestHours)}. Warm the dough.
+                </p>
+              )}
+              {suggestion.kind === 'too-warm' && (
+                <p className="text-sm text-amber-800 dark:text-amber-300">
+                  Too warm: even {suggestion.minStarterPct}% is done in {formatHours(suggestion.longestHours)}. Cool the dough.
+                </p>
+              )}
+            </div>
+          </CardContent>
+        )}
+      </Card>
     </div>
   );
 }

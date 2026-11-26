@@ -63,16 +63,6 @@ export function Header({
 
           {/* Controls: Theme Switcher, Temp Unit Switcher & Quick Action */}
           <div className="flex items-center gap-2 sm:gap-3">
-            {hasActiveSession && (
-              <Badge
-                variant="emerald"
-                pulseDot
-                onClick={() => setCurrentTab('now')}
-                className="flex md:hidden cursor-pointer active:scale-95 transition-transform text-[11px] py-1 px-2.5"
-              >
-                Live Bake
-              </Badge>
-            )}
 
             {/* Dark / Light Mode Toggle */}
             <Button

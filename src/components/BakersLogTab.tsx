@@ -9,7 +9,6 @@ import {
   Trash2,
   Copy,
   Check,
-  TrendingUp,
   AlertCircle
 } from 'lucide-react';
 import { BakeSession, TempUnit } from '../types';
@@ -19,6 +18,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from './ui/
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Alert, AlertDescription } from './ui/alert';
+import { InfoTip } from './ui/info-tip';
 
 interface BakersLogTabProps {
   logs: BakeSession[];
@@ -38,7 +38,7 @@ export function BakersLogTab({
   onExportLogs,
   onImportLogs,
 }: BakersLogTabProps) {
-  const [expandedId, setExpandedId] = useState<string | null>(logs[0]?.id || null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -127,9 +127,6 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
             <h1 className="font-serif text-xl sm:text-2xl font-bold text-stone-900 dark:text-white">
               Baking Log ({logs.length})
             </h1>
-            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-              Recorded fermentation sessions and calibration history
-            </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Button
@@ -398,106 +395,40 @@ interface CalibrationInsightsProps {
 }
 
 function CalibrationInsights({ logs, tempUnit }: CalibrationInsightsProps) {
-  if (logs.length === 0) {
-    return null;
-  }
+  if (logs.length === 0) return null;
 
-  const outcomeCount = { perfect: 0, underproofed: 0, overproofed: 0 } as Record<string, number>;
-  for (const s of logs) {
-    if (s.crumbOutcome) outcomeCount[s.crumbOutcome] += 1;
-  }
-  const total = logs.length;
-  const perfectRate = Math.round((outcomeCount.perfect / total) * 100);
-
-  // Group by ending dough temp (F) and compute the best (latest) calibrated target
-  const byTempF = new Map<number, { count: number; latestTarget: number; latestDate: string; latestOutcome: string }>();
+  // Latest bake at each ending dough temp, and the ±10% rule for the next one.
+  const byTempF = new Map<number, { target: number; outcome?: string }>();
   for (const s of [...logs].sort((a, b) => (a.date < b.date ? -1 : 1))) {
-    const key = Math.round(s.endingDoughTemp);
-    const entry = byTempF.get(key) ?? { count: 0, latestTarget: s.targetRisePercent, latestDate: s.date, latestOutcome: s.crumbOutcome ?? '' };
-    entry.count += 1;
-    entry.latestTarget = s.targetRisePercent;
-    entry.latestDate = s.date;
-    entry.latestOutcome = s.crumbOutcome ?? '';
-    byTempF.set(key, entry);
+    byTempF.set(Math.round(s.endingDoughTemp), { target: s.targetRisePercent, outcome: s.crumbOutcome });
   }
-  const tempRows = [...byTempF.entries()].sort((a, b) => a[0] - b[0]);
+  const rows = [...byTempF.entries()].sort((a, b) => a[0] - b[0]);
   const speed = calibrateSpeedFactor(logs);
 
   return (
-    <Card className="border-stone-200 dark:border-stone-800 shadow-sm">
-      <CardHeader className="p-5 sm:p-6 pb-4">
-        <div className="flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-amber-700 dark:text-amber-400" />
-          <CardTitle className="font-bold text-stone-900 dark:text-white text-sm uppercase tracking-wider">Calibration Insights</CardTitle>
-        </div>
-      </CardHeader>
-
-      <CardContent className="p-5 sm:p-6 pt-0">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-          <div className="p-3 bg-stone-50 dark:bg-stone-800/80 rounded-xl border border-stone-200 dark:border-stone-700">
-            <div className="text-[10px] text-stone-400 dark:text-stone-500 uppercase font-mono">Completed Bakes</div>
-            <div className="text-lg font-bold text-stone-900 dark:text-stone-100 font-mono mt-0.5">{total}</div>
-          </div>
-          <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 rounded-xl border border-emerald-200 dark:border-emerald-800">
-            <div className="text-[10px] text-emerald-600 dark:text-emerald-400 uppercase font-mono">Perfect</div>
-            <div className="text-lg font-bold text-emerald-800 dark:text-emerald-300 font-mono mt-0.5">{outcomeCount.perfect} ({perfectRate}%)</div>
-          </div>
-          <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-xl border border-amber-200 dark:border-amber-800">
-            <div className="text-[10px] text-amber-600 dark:text-amber-400 uppercase font-mono">Underproofed</div>
-            <div className="text-lg font-bold text-amber-800 dark:text-amber-300 font-mono mt-0.5">{outcomeCount.underproofed}</div>
-          </div>
-          <div className="p-3 bg-rose-50 dark:bg-rose-950/30 rounded-xl border border-rose-200 dark:border-rose-800">
-            <div className="text-[10px] text-rose-600 dark:text-rose-400 uppercase font-mono">Overproofed</div>
-            <div className="text-lg font-bold text-rose-800 dark:text-rose-300 font-mono mt-0.5">{outcomeCount.overproofed}</div>
-          </div>
-        </div>
-
-        <div className="mb-5 p-3 bg-sky-50/80 dark:bg-sky-950/30 rounded-xl border border-sky-200/80 dark:border-sky-800/60 text-xs text-stone-700 dark:text-stone-300">
-          <span className="font-semibold">Starter speed: </span>
-          <span className="font-mono font-bold">{speed.factor.toFixed(2)}×</span>{' '}
-          {speed.samples.length > 0
-            ? `vs Tom’s timetables, from your last ${speed.samples.length} bake${speed.samples.length > 1 ? 's' : ''} with mix and bulk-end times (below 1 = faster). The Calculator’s bulk time estimate uses this.`
-            : 'No completed bakes with mix and bulk-end times yet. The sample bake is not counted.'}
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-left text-[10px] text-stone-400 dark:text-stone-500 uppercase font-mono border-b border-stone-200 dark:border-stone-700">
-                <th className="py-2 pr-3">Ending Temp</th>
-                <th className="py-2 pr-3">Bakes</th>
-                <th className="py-2 pr-3">Latest Target Rise</th>
-                <th className="py-2 pr-3">Latest Outcome</th>
-                <th className="py-2">Suggested Next</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tempRows.map(([tempF, row]) => {
-                const suggested =
-                  row.latestOutcome === 'underproofed'
-                    ? row.latestTarget + 10
-                    : row.latestOutcome === 'overproofed'
-                    ? Math.max(20, row.latestTarget - 10)
-                    : row.latestTarget;
-                return (
-                  <tr key={tempF} className="border-b border-stone-100 dark:border-stone-800 last:border-0">
-                    <td className="py-2 pr-3 font-mono font-bold text-stone-800 dark:text-stone-200">
-                      {tempUnit === 'F' ? `${tempF}°F` : `${fahrenheitToCelsius(tempF)}°C`}
-                    </td>
-                    <td className="py-2 pr-3 font-mono text-stone-600 dark:text-stone-400">{row.count}</td>
-                    <td className="py-2 pr-3 font-mono text-amber-700 dark:text-amber-400 font-bold">+{row.latestTarget}%</td>
-                    <td className="py-2 pr-3 font-mono text-stone-600 dark:text-stone-400">{row.latestOutcome || '—'}</td>
-                    <td className="py-2 font-mono font-bold text-emerald-700 dark:text-emerald-400">+{suggested}%</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-3 italic">
-          Suggested next target follows the ±10% calibration rule from your latest bake at each ending dough temperature. Same temp + same target = repeatable loaf.
-        </p>
-      </CardContent>
+    <Card className="p-4 space-y-2">
+      <div className="text-sm font-bold">
+        Next time{' '}
+        <InfoTip label="About these suggestions">
+          From your latest bake at each dough temperature: underproofed → aim 10% higher, overproofed → 10% lower, perfect → same.
+          Starter speed compares your bulk times with Tom Cucuzza’s timetables (below 1× = faster); the Plan screen uses it.
+        </InfoTip>
+      </div>
+      <ul className="text-sm space-y-1">
+        {rows.map(([tempF, r]) => {
+          const next = r.outcome === 'underproofed' ? r.target + 10 : r.outcome === 'overproofed' ? Math.max(20, r.target - 10) : r.target;
+          return (
+            <li key={tempF} className="flex justify-between font-mono">
+              <span>{tempUnit === 'F' ? `${tempF}°F` : `${fahrenheitToCelsius(tempF)}°C`}</span>
+              <span className="font-bold text-emerald-700 dark:text-emerald-400">aim +{next}%</span>
+            </li>
+          );
+        })}
+        <li className="flex justify-between font-mono text-stone-600 dark:text-stone-400">
+          <span>Starter speed</span>
+          <span>{speed.samples.length ? `${speed.factor.toFixed(2)}×` : 'needs a logged bake'}</span>
+        </li>
+      </ul>
     </Card>
   );
 }
