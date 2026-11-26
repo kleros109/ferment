@@ -163,7 +163,7 @@ export function CalculatorTab({
   const [doughTempF, setDoughTempF] = useState<number>(initialDoughTempF ?? 75);
   const [baseFlourG, setBaseFlourG] = usePersistentState<number>('ferment_base_flour_g', BASE_RECIPE.baseFlourG);
   const [baseWaterG, setBaseWaterG] = usePersistentState<number>('ferment_base_water_g', BASE_RECIPE.baseWaterG);
-  const [saltG, setSaltG] = usePersistentState<number>('ferment_salt_g', BASE_RECIPE.saltG);
+  const [saltPct, setSaltPct] = usePersistentState<number>('ferment_salt_pct', BASE_RECIPE.saltPct);
   const [startingVolumeMl, setStartingVolumeMl] = useState<number>(
     initialStartingVolumeMl ?? calculateStartingVolumeFromFlour(baseFlourG)
   );
@@ -227,12 +227,12 @@ export function CalculatorTab({
         baseFlourG,
         baseStarterPct: BASE_RECIPE.baseStarterPct,
         baseWaterG,
-        saltG,
+        saltPct,
         starterPct: usedStarterPct,
         starterHydrationPct,
         wholeWheatPct,
       }),
-    [baseFlourG, baseWaterG, saltG, usedStarterPct, starterHydrationPct, wholeWheatPct]
+    [baseFlourG, baseWaterG, saltPct, usedStarterPct, starterHydrationPct, wholeWheatPct]
   );
 
   const isF = tempUnit === 'F';
@@ -402,8 +402,8 @@ export function CalculatorTab({
               <InfoTip label="About the recipe">
                 Based on your house recipe at 20% starter: {Math.round(baseFlourG * (1 - wholeWheatPct / 100))} g bread flour,{' '}
                 {Math.round((baseFlourG * wholeWheatPct) / 100)} g whole wheat, {Math.round(baseFlourG * 0.2)} g starter, {baseWaterG} g
-                water, {saltG} g salt. Other starter amounts keep the same total flour and water (starter’s included), so the dough
-                stays the same size: less starter means more flour and water. Salt stays {((saltG / baseFlourG) * 100).toFixed(1)}% of the flour you add. Change the base in Fine-tune.
+                water. Other starter amounts keep the same total flour and water (starter’s included), so the dough
+                stays the same size: less starter means more flour and water. Salt is {saltPct}% of all the flour, starter’s included, so it stays {recipe.saltG.toFixed(1)} g. Change the base in Fine-tune.
               </InfoTip>
             </div>
             <div className="text-xs text-stone-500 dark:text-stone-400">
@@ -462,8 +462,8 @@ export function CalculatorTab({
             <Row label="Water" tip="Water you add in the base recipe, not counting the starter’s.">
               <Stepper value={baseWaterG} display={`${baseWaterG}g`} onChange={setBaseWaterG} step={5} min={0} max={4000} label="base water" />
             </Row>
-            <Row label="Salt">
-              <Stepper value={saltG} display={`${saltG}g`} onChange={setSaltG} step={1} min={0} max={100} label="salt" />
+            <Row label="Salt" tip="Percent of all the flour, the starter’s included.">
+              <Stepper value={saltPct} display={`${saltPct.toFixed(1)}%`} onChange={setSaltPct} step={0.1} min={0} max={4} label="salt" />
             </Row>
             <Row label="Starter hydration" tip="Water to flour in your starter. 70% means 100 g flour to 70 g water.">
               <Stepper
