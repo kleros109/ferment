@@ -1,5 +1,7 @@
 export type TempUnit = 'F' | 'C';
 
+export type ProofMode = 'fridge' | 'counter';
+
 export interface TempGuideEntry {
   tempF: number;
   tempC: number;
@@ -45,6 +47,7 @@ export interface BakeSession {
   inclusionsWeight?: number;
   inclusionsNote?: string;
   calculatedHydration: number; // including starter
+  proofMode?: ProofMode;
   
   // Two Factor inputs
   initialDoughTemp: number;

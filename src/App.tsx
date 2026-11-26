@@ -10,8 +10,8 @@ import { RecipeTab } from './components/RecipeTab';
 import { BakersLogTab } from './components/BakersLogTab';
 import { ReferencesTab } from './components/ReferencesTab';
 import { useBakeRuntime } from './hooks/useBakeRuntime';
-import { BakeSession, TempUnit } from './types';
-import { calculateTargetVolume, fahrenheitToCelsius, getGuideForTemperature } from './utils/fermentCalculations';
+import { BakeSession, ProofMode, TempUnit } from './types';
+import { calculateTargetVolume, calculateTrueHydration, fahrenheitToCelsius, getGuideForTemperature } from './utils/fermentCalculations';
 import { Button } from './components/ui/button';
 import { Badge } from './components/ui/badge';
 
@@ -268,6 +268,8 @@ export default function App() {
     startingVolumeMl: number;
     targetRisePercent: number;
     targetVolumeMl: number;
+    starterPct: number;
+    proofMode: ProofMode;
   }) => {
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const newSession: BakeSession = {
@@ -279,9 +281,16 @@ export default function App() {
       flour1Weight: Math.round(data.flourGrams * 0.9),
       flour2Weight: Math.round(data.flourGrams * 0.1),
       waterWeight: Math.round(data.flourGrams * 0.75),
-      starterWeight: Math.round(data.flourGrams * 0.2),
+      starterWeight: Math.round((data.flourGrams * data.starterPct) / 100),
+      proofMode: data.proofMode,
       saltWeight: Math.round(data.flourGrams * 0.02),
-      calculatedHydration: 77,
+      calculatedHydration: Math.round(
+        calculateTrueHydration(
+          data.flourGrams,
+          Math.round(data.flourGrams * 0.75),
+          Math.round((data.flourGrams * data.starterPct) / 100)
+        ).trueHydration
+      ),
       initialDoughTemp: data.doughTempF,
       endingDoughTemp: data.doughTempF,
       startingVolumeMl: data.startingVolumeMl,
@@ -402,6 +411,7 @@ export default function App() {
             initialDoughTempF={calculatorDoughTempF}
             initialFlourGrams={calculatorFlourGrams}
             initialStartingVolumeMl={calculatorStartingVolumeMl}
+            logs={logs}
             onStartBakeWithValues={handleStartBakeFromCalculator}
             onNavigateToDDT={() => setCurrentTab('ddt')}
             noticeMessage={ddtAppliedNotice}

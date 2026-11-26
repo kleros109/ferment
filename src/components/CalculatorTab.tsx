@@ -16,7 +16,7 @@ import {
   CheckCircle2,
   Check
 } from 'lucide-react';
-import { TempUnit } from '../types';
+import { BakeSession, ProofMode, TempUnit } from '../types';
 import {
   fahrenheitToCelsius,
   celsiusToFahrenheit,
@@ -26,6 +26,15 @@ import {
   calculateDomeVolume,
 } from '../utils/fermentCalculations';
 import { DOUGH_TEMP_GUIDE } from '../data/sourdoughData';
+import {
+  BREAD_CODE_PROTEIN_TARGETS,
+  type ProteinBandId,
+  calibrateSpeedFactor,
+  estimateBulkHours,
+  formatHours,
+} from '../utils/bulkTimeEstimator';
+import { usePersistentState } from '../lib/usePersistentState';
+import { BulkTimeCard, type SpeedMode } from './BulkTimeCard';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -38,6 +47,7 @@ interface CalculatorTabProps {
   initialDoughTempF?: number;
   initialFlourGrams?: number;
   initialStartingVolumeMl?: number;
+  logs?: BakeSession[];
   noticeMessage?: string | null;
   onClearNotice?: () => void;
   onNavigateToDDT?: () => void;
@@ -47,6 +57,8 @@ interface CalculatorTabProps {
     startingVolumeMl: number;
     targetRisePercent: number;
     targetVolumeMl: number;
+    starterPct: number;
+    proofMode: ProofMode;
   }) => void;
 }
 
@@ -55,6 +67,7 @@ export function CalculatorTab({
   initialDoughTempF,
   initialFlourGrams,
   initialStartingVolumeMl,
+  logs = [],
   noticeMessage,
   onClearNotice,
   onNavigateToDDT,
@@ -103,10 +116,31 @@ export function CalculatorTab({
   // Active guide calculations
   const currentGuide = useMemo(() => getGuideForTemperature(doughTempF), [doughTempF]);
 
+  // Bulk time estimator inputs (persisted between visits)
+  const [starterPct, setStarterPct] = usePersistentState<number>('ferment_starter_pct', 20);
+  const [proofMode, setProofMode] = usePersistentState<ProofMode>('ferment_proof_mode', 'fridge');
+  const [proteinBand, setProteinBand] = usePersistentState<ProteinBandId>('ferment_protein_band', 'p12');
+  const [speedMode, setSpeedMode] = usePersistentState<SpeedMode>('ferment_speed_mode', 'auto');
+  const [manualSpeed, setManualSpeed] = usePersistentState<number>('ferment_manual_speed', 1);
+
+  const calibration = useMemo(() => calibrateSpeedFactor(logs), [logs]);
+  const speedFactor = speedMode === 'auto' ? calibration.factor : manualSpeed;
+
+  // Fridge proof: Tom's temperature-based target. Counter proof: Bread Code protein-based target.
+  const targetRise =
+    proofMode === 'fridge'
+      ? currentGuide.targetRise
+      : BREAD_CODE_PROTEIN_TARGETS.find((b) => b.id === proteinBand)?.targetRise ?? 50;
+
+  const bulkEstimate = useMemo(
+    () => estimateBulkHours({ doughTempF, starterPct, targetRisePct: targetRise, speedFactor }),
+    [doughTempF, starterPct, targetRise, speedFactor]
+  );
+
   // Target volume calculation
   const targetCalc = useMemo(
-    () => calculateTargetVolume(startingVolumeMl, currentGuide.targetRise, 50),
-    [startingVolumeMl, currentGuide.targetRise]
+    () => calculateTargetVolume(startingVolumeMl, targetRise, 50),
+    [startingVolumeMl, targetRise]
   );
 
   // Effective volume if domed
@@ -124,10 +158,10 @@ export function CalculatorTab({
 
   // Progress to bulk cutoff target
   const progressToTarget = useMemo(() => {
-    if (currentGuide.targetRise <= 0) return 0;
-    const p = (currentRisePercent / currentGuide.targetRise) * 100;
+    if (targetRise <= 0) return 0;
+    const p = (currentRisePercent / targetRise) * 100;
     return Math.min(150, Math.round(p));
-  }, [currentRisePercent, currentGuide.targetRise]);
+  }, [currentRisePercent, targetRise]);
 
   // Slider conversions
   const minTemp = tempUnit === 'F' ? 65 : 18;
@@ -288,14 +322,14 @@ export function CalculatorTab({
               </div>
 
               {/* Warm Dough Notice if >= 76°F */}
-              {doughTempF >= 76 && (
+              {doughTempF >= 76 && proofMode === 'fridge' && (
                 <Alert variant="amber">
                   <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                   <AlertTitle className="text-xs font-bold text-amber-950 dark:text-amber-200">
                     Warm Dough Advisory
                   </AlertTitle>
                   <AlertDescription className="text-xs text-amber-900 dark:text-amber-300">
-                    Dough at {doughTempF}°F retains thermal mass and continues fermenting rapidly in the fridge for 8-10 hours. Stop early at +{currentGuide.targetRise}% rise!
+                    Dough at {doughTempF}°F retains thermal mass and continues fermenting rapidly in the fridge for 8-10 hours. Stop early at +{targetRise}% rise!
                   </AlertDescription>
                 </Alert>
               )}
@@ -447,6 +481,26 @@ export function CalculatorTab({
             </CardContent>
           </Card>
 
+          <BulkTimeCard
+            tempUnit={tempUnit}
+            doughTempF={doughTempF}
+            flourGrams={flourGrams}
+            starterPct={starterPct}
+            setStarterPct={setStarterPct}
+            proofMode={proofMode}
+            setProofMode={setProofMode}
+            proteinBand={proteinBand}
+            setProteinBand={setProteinBand}
+            targetRisePct={targetRise}
+            estimate={bulkEstimate}
+            calibration={calibration}
+            speedMode={speedMode}
+            setSpeedMode={setSpeedMode}
+            manualSpeed={manualSpeed}
+            setManualSpeed={setManualSpeed}
+            speedFactor={speedFactor}
+          />
+
           {/* Results Card: Target % Rise & Cutoff Volume */}
           <Card className="bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 border-stone-200/90 dark:border-stone-800 shadow-sm dark:shadow-md">
             <CardHeader className="pb-3 border-b border-stone-100 dark:border-stone-800">
@@ -455,7 +509,7 @@ export function CalculatorTab({
                   Calculated Fermentation Target
                 </Badge>
                 <span className="text-xs text-stone-500 dark:text-stone-400 font-mono">
-                  {currentGuide.approxHours} window
+                  ~{formatHours(bulkEstimate.hours)} at {starterPct}% starter
                 </span>
               </div>
             </CardHeader>
@@ -465,10 +519,10 @@ export function CalculatorTab({
                 <div className="p-3.5 bg-stone-50 dark:bg-stone-800/80 rounded-2xl border border-stone-200 dark:border-stone-700/60 flex flex-col justify-between">
                   <div className="text-xs text-stone-500 dark:text-stone-400 font-medium mb-1">Target % Rise</div>
                   <div className="font-mono text-3xl sm:text-4xl font-black text-amber-700 dark:text-amber-400 leading-none">
-                    +{currentGuide.targetRise}%
+                    +{targetRise}%
                   </div>
                   <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-2 font-mono">
-                    At {displayTemp}°{tempUnit} dough temp
+                    {proofMode === 'fridge' ? `At ${displayTemp}°${tempUnit} dough temp` : 'Counter proof, by flour protein'}
                   </div>
                 </div>
 
@@ -499,8 +553,10 @@ export function CalculatorTab({
                         doughTempF,
                         flourGrams,
                         startingVolumeMl,
-                        targetRisePercent: currentGuide.targetRise,
+                        targetRisePercent: targetRise,
                         targetVolumeMl: targetCalc.rounded,
+                        starterPct,
+                        proofMode,
                       })
                     }
                     className="w-full sm:w-auto text-xs font-bold gap-2 shadow-sm"
@@ -557,7 +613,7 @@ export function CalculatorTab({
                     }}
                   >
                     <span className="text-[10px] font-mono font-bold bg-red-100 dark:bg-red-950/90 text-red-700 dark:text-red-300 border border-red-300/60 dark:border-red-800 px-1.5 py-0.5 rounded shadow-xs">
-                      TARGET: {targetCalc.rounded} mL (+{currentGuide.targetRise}%)
+                      TARGET: {targetCalc.rounded} mL (+{targetRise}%)
                     </span>
                   </div>
                 )}

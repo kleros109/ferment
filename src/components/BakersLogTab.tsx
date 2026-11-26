@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { BakeSession, TempUnit } from '../types';
 import { fahrenheitToCelsius } from '../utils/fermentCalculations';
+import { calibrateSpeedFactor } from '../utils/bulkTimeEstimator';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -265,11 +266,11 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
                         <div className="p-2.5 bg-white dark:bg-stone-800 rounded-lg border border-stone-200 dark:border-stone-700">
                           <span className="text-[10px] text-stone-400 dark:text-stone-500 block">{session.flour1Name || 'Flour 1'}</span>
-                          <span className="font-bold text-stone-800 dark:text-stone-100">{session.flour1Weight}g (90%)</span>
+                          <span className="font-bold text-stone-800 dark:text-stone-100">{session.flour1Weight}g ({session.totalFlourWeight ? Math.round((session.flour1Weight / session.totalFlourWeight) * 100) : 0}%)</span>
                         </div>
                         <div className="p-2.5 bg-white dark:bg-stone-800 rounded-lg border border-stone-200 dark:border-stone-700">
                           <span className="text-[10px] text-stone-400 dark:text-stone-500 block">{session.flour2Name || 'Flour 2'}</span>
-                          <span className="font-bold text-stone-800 dark:text-stone-100">{session.flour2Weight}g (10%)</span>
+                          <span className="font-bold text-stone-800 dark:text-stone-100">{session.flour2Weight}g ({session.totalFlourWeight ? Math.round((session.flour2Weight / session.totalFlourWeight) * 100) : 0}%)</span>
                         </div>
                         <div className="p-2.5 bg-white dark:bg-stone-800 rounded-lg border border-stone-200 dark:border-stone-700">
                           <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Water / Hydration</span>
@@ -277,7 +278,7 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
                         </div>
                         <div className="p-2.5 bg-white dark:bg-stone-800 rounded-lg border border-stone-200 dark:border-stone-700">
                           <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Starter / Leaven</span>
-                          <span className="font-bold text-stone-800 dark:text-stone-100">{session.starterWeight}g (20%)</span>
+                          <span className="font-bold text-stone-800 dark:text-stone-100">{session.starterWeight}g ({session.totalFlourWeight ? Math.round((session.starterWeight / session.totalFlourWeight) * 100) : 0}%)</span>
                         </div>
                       </div>
                     </div>
@@ -420,6 +421,7 @@ function CalibrationInsights({ logs, tempUnit }: CalibrationInsightsProps) {
     byTempF.set(key, entry);
   }
   const tempRows = [...byTempF.entries()].sort((a, b) => a[0] - b[0]);
+  const speed = calibrateSpeedFactor(logs);
 
   return (
     <Card className="border-stone-200 dark:border-stone-800 shadow-sm">
@@ -448,6 +450,14 @@ function CalibrationInsights({ logs, tempUnit }: CalibrationInsightsProps) {
             <div className="text-[10px] text-rose-600 dark:text-rose-400 uppercase font-mono">Overproofed</div>
             <div className="text-lg font-bold text-rose-800 dark:text-rose-300 font-mono mt-0.5">{outcomeCount.overproofed}</div>
           </div>
+        </div>
+
+        <div className="mb-5 p-3 bg-sky-50/80 dark:bg-sky-950/30 rounded-xl border border-sky-200/80 dark:border-sky-800/60 text-xs text-stone-700 dark:text-stone-300">
+          <span className="font-semibold">Starter speed: </span>
+          <span className="font-mono font-bold">{speed.factor.toFixed(2)}×</span>{' '}
+          {speed.samples.length > 0
+            ? `vs Tom’s timetables, from your last ${speed.samples.length} bake${speed.samples.length > 1 ? 's' : ''} with mix and bulk-end times (below 1 = faster). The Calculator’s bulk time estimate uses this.`
+            : 'No completed bakes with mix and bulk-end times yet. The sample bake is not counted.'}
         </div>
 
         <div className="overflow-x-auto">
