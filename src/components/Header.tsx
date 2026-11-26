@@ -40,7 +40,7 @@ export function Header({
             onClick={() => setCurrentTab('plan')}
           >
             <div className="relative">
-              <SourdoughLoafLogo className="w-10 h-10 ring-1 ring-amber-500/40 group-hover:ring-amber-500 transition-all rounded-xl shadow-xs" />
+              <SourdoughLoafLogo className="w-10 h-10 grayscale ring-1 ring-amber-500/40 group-hover:ring-amber-500 transition-all rounded-xl shadow-xs" />
               {hasActiveSession && (
                 <span className="absolute -top-1 -right-1 flex h-3 w-3">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
@@ -94,7 +94,7 @@ export function Header({
                 onClick={() => setTempUnit('F')}
                 className={`px-2.5 py-1 text-xs font-mono font-semibold rounded-lg transition-all touch-manipulation cursor-pointer ${
                   tempUnit === 'F'
-                    ? 'bg-amber-500 text-stone-950 font-bold shadow-xs'
+                    ? 'bg-amber-600 text-white dark:text-stone-950 font-bold shadow-xs'
                     : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
                 }`}
               >
@@ -105,7 +105,7 @@ export function Header({
                 onClick={() => setTempUnit('C')}
                 className={`px-2.5 py-1 text-xs font-mono font-semibold rounded-lg transition-all touch-manipulation cursor-pointer ${
                   tempUnit === 'C'
-                    ? 'bg-amber-500 text-stone-950 font-bold shadow-xs'
+                    ? 'bg-amber-600 text-white dark:text-stone-950 font-bold shadow-xs'
                     : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
                 }`}
               >

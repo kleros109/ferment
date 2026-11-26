@@ -21,7 +21,7 @@ const buttonVariants = cva(
         amber:
           'bg-amber-500/15 text-amber-900 border border-amber-500/30 hover:bg-amber-500/25 active:scale-[0.98] dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-500/30 dark:hover:bg-amber-500/30 font-medium',
         emerald:
-          'bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 active:scale-[0.98] dark:bg-emerald-600 dark:hover:bg-emerald-500 font-semibold',
+          'bg-amber-600 text-white shadow-sm hover:bg-amber-700 active:scale-[0.98] dark:bg-amber-500 dark:text-stone-950 dark:hover:bg-amber-400 font-semibold',
       },
       size: {
         default: 'h-9 px-4 py-2',

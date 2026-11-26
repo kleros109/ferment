@@ -31,3 +31,5 @@ Keep this file for knowledge useful to almost every future agent session in this
 Do not repeat what the codebase already shows; point to the authoritative file or command instead.
 Prefer rewriting or pruning existing entries over appending new ones.
 When updating this file, preserve this bar for all agents and keep entries concise.
+- **Plan recipe** (`src/utils/recipe.ts`, tests in `recipe.test.ts`): total flour (starter's flour included), true hydration and 2% salt stay fixed, so the dough is the same size at any starter %. Starter % is starter / added flour, the convention of Tom's timetables. Base: 500 g flour, 75% hydration, 70% starter hydration, 10% whole wheat, all adjustable in Fine-tune and persisted. Plan solves either way: set the bulk hours (starter % is solved by `suggestStarterPct`) or set the starter % (hours are estimated).
+- **Monochrome**: `src/index.css` maps every Tailwind colour scale to grays (`@theme`, with a `.dark` override so solid fills are black in light mode and white in dark). Use `bg-amber-600 text-white dark:text-stone-950` for a solid fill; never pair a solid chromatic fill with `text-stone-950` alone.

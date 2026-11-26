@@ -70,7 +70,7 @@ export function ReferencesTab() {
                           type="button"
                           size="icon"
                           onClick={() => setActiveVideoEmbed(ref.youtubeId || null)}
-                          className="w-11 h-11 rounded-full bg-red-600 hover:bg-red-500 text-white shadow-lg transition-transform group-hover:scale-110 cursor-pointer"
+                          className="w-11 h-11 rounded-full bg-amber-600 hover:bg-amber-700 text-white dark:text-stone-950 shadow-lg transition-transform group-hover:scale-110 cursor-pointer"
                           aria-label="Play video"
                         >
                           <Play className="w-4 h-4 fill-current ml-0.5" />

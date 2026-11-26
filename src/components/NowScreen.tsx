@@ -212,7 +212,7 @@ export function NowScreen({
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="shrink-0 w-7 h-7 rounded-lg bg-amber-500 text-stone-950 font-mono font-bold text-sm flex items-center justify-center">
+            <span className="shrink-0 w-7 h-7 rounded-lg bg-amber-600 text-white dark:text-stone-950 font-mono font-bold text-sm flex items-center justify-center">
               {step}
             </span>
             <div className="min-w-0">

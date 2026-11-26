@@ -11,8 +11,9 @@ import { BakersLogTab } from './components/BakersLogTab';
 import { ReferencesTab } from './components/ReferencesTab';
 import { useBakeRuntime } from './hooks/useBakeRuntime';
 import { BakeSession, ProofMode, TempUnit } from './types';
-import { calculateTargetVolume, calculateTrueHydration, fahrenheitToCelsius, getGuideForTemperature } from './utils/fermentCalculations';
+import { calculateTargetVolume, fahrenheitToCelsius, getGuideForTemperature } from './utils/fermentCalculations';
 import { WaterTempInline } from './components/WaterTempInline';
+import type { Recipe } from './utils/recipe';
 
 /** Three screens: plan a bake, run it, look back. Everything else opens from one of them. */
 const PRIMARY_TABS = [
@@ -262,27 +263,30 @@ export default function App() {
     targetVolumeMl: number;
     starterPct: number;
     proofMode: ProofMode;
+    recipe: Recipe;
+    hydrationPct: number;
+    starterHydrationPct: number;
   }) => {
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const r = data.recipe;
+    const bread = Math.round(r.breadFlourG);
+    const ww = Math.round(r.wholeWheatG);
     const newSession: BakeSession = {
       ...DEFAULT_ACTIVE_SESSION,
       id: `bake-${Date.now()}`,
       date: new Date().toISOString().split('T')[0],
       mixTime: nowTime,
-      totalFlourWeight: data.flourGrams,
-      flour1Weight: Math.round(data.flourGrams * 0.9),
-      flour2Weight: Math.round(data.flourGrams * 0.1),
-      waterWeight: Math.round(data.flourGrams * 0.75),
-      starterWeight: Math.round((data.flourGrams * data.starterPct) / 100),
+      flour1Name: 'Bread flour',
+      flour1Weight: bread,
+      flour2Name: 'Whole wheat',
+      flour2Weight: ww,
+      totalFlourWeight: bread + ww,
+      waterWeight: Math.round(r.waterG),
+      starterWeight: Math.round(r.starterG),
+      starterHydration: data.starterHydrationPct,
+      saltWeight: Math.round(r.saltG),
+      calculatedHydration: data.hydrationPct,
       proofMode: data.proofMode,
-      saltWeight: Math.round(data.flourGrams * 0.02),
-      calculatedHydration: Math.round(
-        calculateTrueHydration(
-          data.flourGrams,
-          Math.round(data.flourGrams * 0.75),
-          Math.round((data.flourGrams * data.starterPct) / 100)
-        ).trueHydration
-      ),
       initialDoughTemp: data.doughTempF,
       endingDoughTemp: data.doughTempF,
       startingVolumeMl: data.startingVolumeMl,
@@ -383,7 +387,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-stone-100/70 text-stone-900 dark:bg-stone-950 dark:text-stone-100 flex flex-col font-sans selection:bg-amber-200 selection:text-amber-950 transition-colors duration-150">
+    <div className="min-h-screen bg-white text-stone-900 dark:bg-stone-950 dark:text-stone-100 flex flex-col font-sans selection:bg-amber-200 selection:text-amber-950 transition-colors duration-150">
       {/* App Header & Navigation */}
       <Header
         currentTab={currentTab}
@@ -516,7 +520,7 @@ export default function App() {
               aria-current={active ? 'page' : undefined}
               className={`relative flex-1 h-[52px] rounded-xl flex items-center justify-center gap-2 transition-all touch-manipulation cursor-pointer ${
                 active
-                  ? 'bg-amber-500 text-stone-950 font-bold shadow-sm'
+                  ? 'bg-amber-600 text-white dark:text-stone-950 font-bold shadow-sm'
                   : 'bg-stone-200/60 dark:bg-stone-900 text-stone-600 dark:text-stone-300 active:bg-stone-300/70 dark:active:bg-stone-800'
               }`}
             >

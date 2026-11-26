@@ -277,7 +277,7 @@ export function ActiveTrackerTab({
                   onClick={() => setCurrentStep(st.num)}
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                     isCurrent
-                      ? 'bg-amber-500 text-stone-950 font-bold shadow-xs ring-1 ring-amber-400'
+                      ? 'bg-amber-600 text-white dark:text-stone-950 font-bold shadow-xs ring-1 ring-amber-400'
                       : isPast
                       ? 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700'
                       : 'text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'
@@ -285,7 +285,7 @@ export function ActiveTrackerTab({
                 >
                   <span
                     className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-mono ${
-                      isCurrent ? 'bg-stone-950 text-amber-400' : isPast ? 'bg-emerald-600 text-white' : 'bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400'
+                      isCurrent ? 'bg-stone-950 text-amber-400' : isPast ? 'bg-stone-400 text-white' : 'bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400'
                     }`}
                   >
                     {isPast ? '✓' : st.num}

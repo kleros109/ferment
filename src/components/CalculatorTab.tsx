@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, type ReactNode } from 'react';
-import { Minus, Plus, Play, CheckCircle2, X, ChevronDown, ChevronUp, Waves } from 'lucide-react';
+import { Minus, Plus, Play, CheckCircle2, X, ChevronDown, ChevronUp } from 'lucide-react';
 import { BakeSession, ProofMode, TempUnit } from '../types';
 import {
   fahrenheitToCelsius,
@@ -17,12 +17,14 @@ import {
   suggestStarterPct,
 } from '../utils/bulkTimeEstimator';
 import { usePersistentState } from '../lib/usePersistentState';
+import { BASE_RECIPE, buildRecipe, type Recipe } from '../utils/recipe';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Slider } from './ui/slider';
 import { InfoTip } from './ui/info-tip';
 
 type SpeedMode = 'auto' | 'manual';
+type PlanBy = 'time' | 'starter';
 
 interface CalculatorTabProps {
   tempUnit: TempUnit;
@@ -43,6 +45,9 @@ interface CalculatorTabProps {
     targetVolumeMl: number;
     starterPct: number;
     proofMode: ProofMode;
+    recipe: Recipe;
+    hydrationPct: number;
+    starterHydrationPct: number;
   }) => void;
 }
 
@@ -132,6 +137,18 @@ function clockAfter(hours: number): string {
   return new Date(Date.now() + hours * 3600 * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
+const g = (n: number) => `${Math.round(n)} g`;
+
+function Stat({ label, value, sub, big }: { label: ReactNode; value: ReactNode; sub?: ReactNode; big?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-[11px] uppercase tracking-wide text-stone-500 dark:text-stone-400">{label}</div>
+      <div className={`font-mono font-black leading-tight text-stone-950 dark:text-white ${big ? 'text-3xl' : 'text-xl'}`}>{value}</div>
+      {sub && <div className="text-xs text-stone-500 dark:text-stone-400">{sub}</div>}
+    </div>
+  );
+}
+
 export function CalculatorTab({
   tempUnit,
   initialDoughTempF,
@@ -140,30 +157,38 @@ export function CalculatorTab({
   logs = [],
   noticeMessage,
   onClearNotice,
-  onNavigateToDDT,
   extraResult,
   onStartBakeWithValues,
 }: CalculatorTabProps) {
   const [doughTempF, setDoughTempF] = useState<number>(initialDoughTempF ?? 75);
-  const [flourGrams, setFlourGrams] = useState<number>(initialFlourGrams ?? 500);
-  const [startingVolumeMl, setStartingVolumeMl] = useState<number>(initialStartingVolumeMl ?? 750);
+  const [totalFlourG, setTotalFlourG] = usePersistentState<number>('ferment_total_flour_g', BASE_RECIPE.totalFlourG);
+  const [startingVolumeMl, setStartingVolumeMl] = useState<number>(
+    initialStartingVolumeMl ?? calculateStartingVolumeFromFlour(totalFlourG)
+  );
 
   useEffect(() => {
     if (initialDoughTempF !== undefined) setDoughTempF(initialDoughTempF);
   }, [initialDoughTempF]);
   useEffect(() => {
-    if (initialFlourGrams !== undefined) setFlourGrams(initialFlourGrams);
+    if (initialFlourGrams !== undefined) setTotalFlourG(initialFlourGrams);
   }, [initialFlourGrams]);
   useEffect(() => {
     if (initialStartingVolumeMl !== undefined) setStartingVolumeMl(initialStartingVolumeMl);
   }, [initialStartingVolumeMl]);
 
+  const [planBy, setPlanBy] = usePersistentState<PlanBy>('ferment_plan_by', 'time');
+  const [planHours, setPlanHours] = usePersistentState<number>('ferment_plan_hours', 12);
   const [starterPct, setStarterPct] = usePersistentState<number>('ferment_starter_pct', 20);
   const [proofMode, setProofMode] = usePersistentState<ProofMode>('ferment_proof_mode', 'fridge');
   const [proteinBand, setProteinBand] = usePersistentState<ProteinBandId>('ferment_protein_band', 'p12');
   const [speedMode, setSpeedMode] = usePersistentState<SpeedMode>('ferment_speed_mode', 'auto');
   const [manualSpeed, setManualSpeed] = usePersistentState<number>('ferment_manual_speed', 1);
-  const [planHours, setPlanHours] = usePersistentState<number>('ferment_plan_hours', 12);
+  const [hydrationPct, setHydrationPct] = usePersistentState<number>('ferment_hydration_pct', BASE_RECIPE.hydrationPct);
+  const [starterHydrationPct, setStarterHydrationPct] = usePersistentState<number>(
+    'ferment_starter_hydration_pct',
+    BASE_RECIPE.starterHydrationPct
+  );
+  const [wholeWheatPct, setWholeWheatPct] = usePersistentState<number>('ferment_whole_wheat_pct', BASE_RECIPE.wholeWheatPct);
   const [showMore, setShowMore] = useState(false);
 
   const guide = useMemo(() => getGuideForTemperature(doughTempF), [doughTempF]);
@@ -175,30 +200,66 @@ export function CalculatorTab({
       ? guide.targetRise
       : BREAD_CODE_PROTEIN_TARGETS.find((b) => b.id === proteinBand)?.targetRise ?? 50;
 
-  const target = useMemo(() => calculateTargetVolume(startingVolumeMl, targetRise, 50), [startingVolumeMl, targetRise]);
-  const estimate = useMemo(
-    () => estimateBulkHours({ doughTempF, starterPct, targetRisePct: targetRise, speedFactor }),
-    [doughTempF, starterPct, targetRise, speedFactor]
-  );
   const suggestion = useMemo(
     () => suggestStarterPct({ doughTempF, availableHours: planHours, targetRisePct: targetRise, speedFactor }),
     [doughTempF, planHours, targetRise, speedFactor]
   );
 
+  // The starter % the recipe uses: solved from the hours, or set directly.
+  const usedStarterPct =
+    planBy === 'starter'
+      ? starterPct
+      : suggestion.kind === 'ok'
+        ? suggestion.starterPct
+        : suggestion.kind === 'too-cold'
+          ? suggestion.maxStarterPct
+          : suggestion.minStarterPct;
+
+  const estimate = useMemo(
+    () => estimateBulkHours({ doughTempF, starterPct: usedStarterPct, targetRisePct: targetRise, speedFactor }),
+    [doughTempF, usedStarterPct, targetRise, speedFactor]
+  );
+  const target = useMemo(() => calculateTargetVolume(startingVolumeMl, targetRise, 50), [startingVolumeMl, targetRise]);
+  const recipe = useMemo(
+    () =>
+      buildRecipe({
+        totalFlourG,
+        hydrationPct,
+        saltPct: BASE_RECIPE.saltPct,
+        starterPct: usedStarterPct,
+        starterHydrationPct,
+        wholeWheatPct,
+      }),
+    [totalFlourG, hydrationPct, usedStarterPct, starterHydrationPct, wholeWheatPct]
+  );
+
   const isF = tempUnit === 'F';
   const displayTemp = isF ? doughTempF : fahrenheitToCelsius(doughTempF);
-  const fmtTemp = (f: number) => (isF ? `${f}°F` : `${fahrenheitToCelsius(f)}°C`);
-
   const setTempFromDisplay = (v: number) => setDoughTempF(isF ? v : celsiusToFahrenheit(v));
-  const handleFlour = (g: number) => {
-    setFlourGrams(g);
-    setStartingVolumeMl(calculateStartingVolumeFromFlour(g));
+  const handleTotalFlour = (v: number) => {
+    setTotalFlourG(v);
+    setStartingVolumeMl(calculateStartingVolumeFromFlour(v));
   };
+
+  const offTable =
+    planBy === 'time' && suggestion.kind === 'too-cold'
+      ? `Too cold for ${planHours}h: even ${suggestion.maxStarterPct}% starter takes ${formatHours(suggestion.shortestHours)}. Warm the dough or allow more time.`
+      : planBy === 'time' && suggestion.kind === 'too-warm'
+        ? `Too warm for ${planHours}h: even ${suggestion.minStarterPct}% starter is done in ${formatHours(suggestion.longestHours)}. Cool the dough or plan less time.`
+        : null;
+
+  const recipeRows: [string, number][] = [
+    ['Bread flour', recipe.breadFlourG],
+    ['Whole wheat', recipe.wholeWheatG],
+    ['Water', recipe.waterG],
+    [`Starter (${starterHydrationPct}%)`, recipe.starterG],
+    ['Salt', recipe.saltG],
+  ];
 
   return (
     <div className="max-w-xl mx-auto space-y-4">
       {noticeMessage && (
-        <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+        <div className="flex items-center justify-between gap-2 p-3 rounded-xl border border-stone-300 dark:border-stone-700 text-xs font-semibold">
           <span className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" /> {noticeMessage}
           </span>
@@ -214,10 +275,7 @@ export function CalculatorTab({
       <Card>
         <CardContent className="p-4 sm:p-5 divide-y divide-stone-100 dark:divide-stone-800">
           <div className="pb-3">
-            <Row
-              label="Dough temp"
-              tip="Measure the center of the dough with a probe after the last fold. If it drifts, use the ending temperature."
-            >
+            <Row label="Dough temp" tip="Measure the center of the dough with a probe after the last fold.">
               <Stepper
                 value={displayTemp}
                 display={`${displayTemp}°${tempUnit}`}
@@ -239,19 +297,31 @@ export function CalculatorTab({
             />
           </div>
 
-          <Row label="Flour" tip="Starting volume is estimated as flour grams × 1.5 mL. 500 g flour ≈ 750 mL.">
-            <Stepper value={flourGrams} display={`${flourGrams}g`} onChange={handleFlour} step={50} min={100} max={4000} label="flour" />
-          </Row>
-
-          <div className="py-3 space-y-2">
-            <Row label="Starter" tip={`Starter weight as a % of flour. ${Math.round((flourGrams * starterPct) / 100)} g starter for ${flourGrams} g flour.`}>
-              <Stepper value={starterPct} display={`${starterPct}%`} onChange={setStarterPct} step={1} min={1} max={30} label="starter" />
-            </Row>
-            <Chips<number>
-              options={[5, 10, 15, 20].map((p) => ({ value: p, label: `${p}%` }))}
-              value={starterPct}
-              onChange={setStarterPct}
+          <div className="py-3 space-y-3">
+            <Chips<PlanBy>
+              options={[
+                { value: 'time' as PlanBy, label: 'Set the time' },
+                { value: 'starter' as PlanBy, label: 'Set the starter %' },
+              ]}
+              value={planBy}
+              onChange={setPlanBy}
             />
+            {planBy === 'time' ? (
+              <Row label="Bulk time" tip="The hours you have for bulk. The app works out the starter % that fits.">
+                <Stepper value={planHours} display={`${planHours}h`} onChange={setPlanHours} step={0.5} min={2} max={24} label="bulk hours" />
+              </Row>
+            ) : (
+              <div className="space-y-2">
+                <Row label="Starter" tip="Starter weight as a % of the flour you add.">
+                  <Stepper value={starterPct} display={`${starterPct}%`} onChange={setStarterPct} step={1} min={1} max={30} label="starter" />
+                </Row>
+                <Chips<number>
+                  options={[5, 10, 15, 20].map((p) => ({ value: p, label: `${p}%` }))}
+                  value={starterPct}
+                  onChange={setStarterPct}
+                />
+              </div>
+            )}
           </div>
 
           <div className="pt-3 space-y-2">
@@ -259,8 +329,8 @@ export function CalculatorTab({
               label="Final proof"
               tip={
                 proofMode === 'fridge'
-                  ? 'Fridge: target rise comes from Tom Cucuzza’s temperature table. Warm dough stops earlier because it keeps rising while it chills.'
-                  : 'Counter: Tom’s targets assume a fridge proof, so this uses the Bread Code target by flour protein. Proof about 2–3 hours.'
+                  ? 'Fridge: target rise comes from Tom Cucuzza’s temperature table.'
+                  : 'Counter: uses the Bread Code target by flour protein. Proof about 2–3 hours.'
               }
             >
               <span />
@@ -274,79 +344,92 @@ export function CalculatorTab({
               onChange={setProofMode}
             />
             {proofMode === 'counter' && (
-              <div className="space-y-1.5 pt-1">
-                <div className="text-xs text-stone-500 dark:text-stone-400">Flour protein</div>
-                <Chips<ProteinBandId>
-                  options={BREAD_CODE_PROTEIN_TARGETS.map((b) => ({ value: b.id, label: b.label }))}
-                  value={proteinBand}
-                  onChange={setProteinBand}
-                />
-              </div>
+              <Chips<ProteinBandId>
+                options={BREAD_CODE_PROTEIN_TARGETS.map((b) => ({ value: b.id, label: b.label }))}
+                value={proteinBand}
+                onChange={setProteinBand}
+              />
             )}
           </div>
         </CardContent>
       </Card>
 
       {/* Answer */}
-      <Card className="border-amber-300/70 dark:border-amber-700/60">
+      <Card className="border-stone-900 dark:border-stone-100">
         <CardContent className="p-4 sm:p-5 space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <div className="text-xs text-stone-500 dark:text-stone-400">Stop bulk at</div>
-              <div className="font-mono text-3xl font-black text-emerald-700 dark:text-emerald-400 leading-tight">
-                {target.rounded}
-                <span className="text-sm font-semibold ml-1">mL</span>
-              </div>
-              <div className="text-xs text-stone-600 dark:text-stone-300">
-                +{targetRise}% from {startingVolumeMl} mL
-              </div>
+          <div className="grid grid-cols-3 gap-3">
+            <Stat
+              label="Starter"
+              big={planBy === 'time'}
+              value={`${usedStarterPct}%`}
+              sub={planBy === 'time' ? 'to fit the time' : 'as set'}
+            />
+            <Stat
+              label={
+                <>
+                  Bulk{' '}
+                  <InfoTip label="About the time estimate">
+                    From Tom Cucuzza’s measured timetables (66–74°F, 5–20% starter)
+                    {estimate.measured ? '.' : ', stretched beyond what he measured, so treat it as a guess.'} End bulk on the mL
+                    mark, not the clock.
+                  </InfoTip>
+                </>
+              }
+              big={planBy === 'starter'}
+              value={
+                <>
+                  {formatHours(estimate.hours)}
+                  {!estimate.measured && <span className="text-sm align-top">*</span>}
+                </>
+              }
+              sub={`done ~${clockAfter(estimate.hours)}`}
+            />
+            <Stat label="Stop at" value={`${target.rounded}`} sub={`mL, +${targetRise}%`} />
+          </div>
+          {offTable && <p className="text-xs font-semibold">{offTable}</p>}
+          {extraResult?.(doughTempF)}
+        </CardContent>
+      </Card>
+
+      {/* Recipe */}
+      <Card>
+        <CardContent className="p-4 sm:p-5 space-y-3">
+          <div className="flex items-baseline justify-between">
+            <div className="text-sm font-bold">
+              Recipe{' '}
+              <InfoTip label="About the recipe">
+                Total flour stays {totalFlourG} g counting the flour inside the starter, and hydration stays {hydrationPct}% counting
+                its water, so the dough is the same size at any starter %. Less starter means more flour and water. Change the
+                base in Fine-tune.
+              </InfoTip>
             </div>
-            <div>
-              <div className="text-xs text-stone-500 dark:text-stone-400">
-                Takes about{' '}
-                <InfoTip label="About the time estimate">
-                  From Tom Cucuzza’s measured timetables (66–74°F, 5–20% starter)
-                  {estimate.measured ? '.' : ', stretched beyond what he measured, so treat it as a guess.'} To +75%:{' '}
-                  {formatHours(estimate.hoursTo75)}, to +100%: {formatHours(estimate.hoursTo100)}. End bulk on the mL mark, not the clock.
-                </InfoTip>
-              </div>
-              <div className="font-mono text-3xl font-black text-sky-800 dark:text-sky-300 leading-tight">
-                {formatHours(estimate.hours)}
-                {!estimate.measured && <span className="text-base align-top">*</span>}
-              </div>
-              <div className="text-xs text-stone-600 dark:text-stone-300">done ~{clockAfter(estimate.hours)}</div>
+            <div className="text-xs text-stone-500 dark:text-stone-400">
+              {hydrationPct}% hydration · {g(recipe.totalDoughG)} dough
             </div>
           </div>
-
-          {extraResult ? (
-            extraResult(doughTempF)
-          ) : (
-            onNavigateToDDT && (
-              <button
-                type="button"
-                onClick={onNavigateToDDT}
-                className="w-full flex items-center justify-between text-xs text-amber-700 dark:text-amber-400 font-semibold cursor-pointer"
-              >
-                <span className="flex items-center gap-1.5">
-                  <Waves className="w-3.5 h-3.5" /> Water temp for {fmtTemp(doughTempF)}
-                </span>
-                <span>›</span>
-              </button>
-            )
-          )}
-
+          <div className="divide-y divide-stone-100 dark:divide-stone-800">
+            {recipeRows.map(([name, grams]) => (
+              <div key={name} className="flex items-center justify-between py-2">
+                <span className="text-sm">{name}</span>
+                <span className="font-mono text-lg font-bold">{g(grams)}</span>
+              </div>
+            ))}
+          </div>
           {onStartBakeWithValues && (
             <Button
               size="lg"
               onClick={() =>
                 onStartBakeWithValues({
                   doughTempF,
-                  flourGrams,
+                  flourGrams: Math.round(recipe.addedFlourG),
                   startingVolumeMl,
                   targetRisePercent: targetRise,
                   targetVolumeMl: target.rounded,
-                  starterPct,
+                  starterPct: usedStarterPct,
                   proofMode,
+                  recipe,
+                  hydrationPct,
+                  starterHydrationPct,
                 })
               }
               className="w-full gap-2"
@@ -362,32 +445,43 @@ export function CalculatorTab({
         <button
           type="button"
           onClick={() => setShowMore(!showMore)}
-          className="w-full p-4 flex items-center justify-between text-sm font-semibold text-stone-700 dark:text-stone-300 cursor-pointer touch-manipulation"
+          className="w-full p-4 flex items-center justify-between text-sm font-semibold cursor-pointer touch-manipulation"
         >
           <span>Fine-tune</span>
           {showMore ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
         </button>
         {showMore && (
           <CardContent className="px-4 pb-4 pt-0 divide-y divide-stone-100 dark:divide-stone-800">
-            <Row label="Starting volume" tip="If you measured the dough in your container, enter that instead of the flour × 1.5 estimate.">
+            <Row label="Total flour" tip="All the flour, including what is in the starter.">
+              <Stepper value={totalFlourG} display={`${totalFlourG}g`} onChange={handleTotalFlour} step={50} min={100} max={4000} label="total flour" />
+            </Row>
+            <Row label="Hydration" tip="All the water over all the flour, starter included.">
+              <Stepper value={hydrationPct} display={`${hydrationPct}%`} onChange={setHydrationPct} step={1} min={55} max={95} label="hydration" />
+            </Row>
+            <Row label="Starter hydration" tip="Water to flour in your starter. 70% means 100 g flour to 70 g water.">
               <Stepper
-                value={startingVolumeMl}
-                display={`${startingVolumeMl}`}
-                onChange={setStartingVolumeMl}
-                step={25}
-                min={100}
-                max={6000}
-                label="starting volume"
+                value={starterHydrationPct}
+                display={`${starterHydrationPct}%`}
+                onChange={setStarterHydrationPct}
+                step={5}
+                min={40}
+                max={150}
+                label="starter hydration"
               />
             </Row>
-
-            <div className="py-3 space-y-2">
+            <Row label="Whole wheat" tip="Share of the added flour. The rest is bread flour.">
+              <Stepper value={wholeWheatPct} display={`${wholeWheatPct}%`} onChange={setWholeWheatPct} step={5} min={0} max={100} label="whole wheat" />
+            </Row>
+            <Row label="Starting volume" tip="Estimated as total flour × 1.5 mL. Use your measured volume if you have it.">
+              <Stepper value={startingVolumeMl} display={`${startingVolumeMl}`} onChange={setStartingVolumeMl} step={25} min={100} max={6000} label="starting volume" />
+            </Row>
+            <div className="pt-3 space-y-2">
               <Row
                 label="Starter speed"
                 tip={
                   calibration.samples.length > 0
-                    ? `From your last ${calibration.samples.length} logged bake${calibration.samples.length > 1 ? 's' : ''}. Below 1× means your starter is faster than Tom’s test starter.`
-                    : 'No logged bakes with mix and bulk-end times yet, so this is 1× (Tom’s test starter). Below 1× means faster.'
+                    ? `From your last ${calibration.samples.length} logged bake${calibration.samples.length > 1 ? 's' : ''}. Below 1× means your starter is faster than Tom’s.`
+                    : 'No logged bakes with mix and bulk-end times yet, so this is 1×. Below 1× means faster.'
                 }
               >
                 {speedMode === 'manual' ? (
@@ -404,33 +498,6 @@ export function CalculatorTab({
                 value={speedMode}
                 onChange={setSpeedMode}
               />
-            </div>
-
-            <div className="pt-3 space-y-2">
-              <Row label="Hours I have" tip="Works backwards: the starter % that finishes bulk in this many hours.">
-                <Stepper value={planHours} display={`${planHours}h`} onChange={setPlanHours} step={0.5} min={2} max={24} label="hours available" />
-              </Row>
-              {suggestion.kind === 'ok' && (
-                <div className="flex items-center justify-between gap-2 text-sm">
-                  <span>
-                    Use <strong className="font-mono">{suggestion.starterPct}%</strong> starter
-                    {!suggestion.estimate.measured && '*'}
-                  </span>
-                  <Button size="sm" variant="amber" onClick={() => setStarterPct(suggestion.starterPct)}>
-                    Use
-                  </Button>
-                </div>
-              )}
-              {suggestion.kind === 'too-cold' && (
-                <p className="text-sm text-amber-800 dark:text-amber-300">
-                  Too cold: even {suggestion.maxStarterPct}% takes {formatHours(suggestion.shortestHours)}. Warm the dough.
-                </p>
-              )}
-              {suggestion.kind === 'too-warm' && (
-                <p className="text-sm text-amber-800 dark:text-amber-300">
-                  Too warm: even {suggestion.minStarterPct}% is done in {formatHours(suggestion.longestHours)}. Cool the dough.
-                </p>
-              )}
             </div>
           </CardContent>
         )}
