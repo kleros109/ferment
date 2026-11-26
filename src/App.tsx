@@ -123,8 +123,18 @@ const DEFAULT_ACTIVE_SESSION: BakeSession = {
   bakeTempF: 450,
   lidOnMinutes: 20,
   lidOffMinutes: 20,
-  status: 'in_progress',
+  // A fresh visit has no bake running: Bake shows "Plan a bake" until one is started.
+  status: 'planning',
 };
+
+/** The untouched demo bake older versions saved as in progress on first visit. */
+const isStaleDemoBake = (s: BakeSession) =>
+  s.status === 'in_progress' &&
+  s.title === DEFAULT_ACTIVE_SESSION.title &&
+  s.mixTime === '09:00' &&
+  (s.handlingRounds?.length ?? 0) === 0 &&
+  !s.bulkEndTime &&
+  s.actualEndingVolumeMl === undefined;
 
 export default function App() {
   // Declared before the tab below: a mobile launch with a bake in progress
@@ -132,7 +142,10 @@ export default function App() {
   const [activeSession, setActiveSession] = useState<BakeSession>(() => {
     try {
       const saved = localStorage.getItem('ferment_active_session');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed: BakeSession = JSON.parse(saved);
+        return isStaleDemoBake(parsed) ? { ...parsed, status: 'planning' } : parsed;
+      }
     } catch {
       // ignore
     }
