@@ -403,7 +403,7 @@ export function CalculatorTab({
                 Based on your house recipe at 20% starter: {Math.round(baseFlourG * (1 - wholeWheatPct / 100))} g bread flour,{' '}
                 {Math.round((baseFlourG * wholeWheatPct) / 100)} g whole wheat, {Math.round(baseFlourG * 0.2)} g starter, {baseWaterG} g
                 water. Other starter amounts keep the same total flour and water (starter’s included), so the dough
-                stays the same size: less starter means more flour and water. Salt is {saltPct}% of all the flour, starter’s included, so it stays {recipe.saltG.toFixed(1)} g. Change the base in Fine-tune.
+                stays the same size: less starter means more flour and water. Salt is {saltPct}% of the flour you add. Change the base in Fine-tune.
               </InfoTip>
             </div>
             <div className="text-xs text-stone-500 dark:text-stone-400">
@@ -462,7 +462,7 @@ export function CalculatorTab({
             <Row label="Water" tip="Water you add in the base recipe, not counting the starter’s.">
               <Stepper value={baseWaterG} display={`${baseWaterG}g`} onChange={setBaseWaterG} step={5} min={0} max={4000} label="base water" />
             </Row>
-            <Row label="Salt" tip="Percent of all the flour, the starter’s included.">
+            <Row label="Salt" tip="Percent of the flour you add (bread + whole wheat), not counting the starter’s flour.">
               <Stepper value={saltPct} display={`${saltPct.toFixed(1)}%`} onChange={setSaltPct} step={0.1} min={0} max={4} label="salt" />
             </Row>
             <Row label="Starter hydration" tip="Water to flour in your starter. 70% means 100 g flour to 70 g water.">

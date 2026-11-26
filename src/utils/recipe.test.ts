@@ -8,9 +8,9 @@ describe('buildRecipe', () => {
     expect(r.wholeWheatG).toBeCloseTo(50, 6);
     expect(r.starterG).toBeCloseTo(100, 6);
     expect(r.waterG).toBeCloseTo(375, 6);
-    // 2% of all flour: 0.02 × (500 + 100/1.7) = 11.18
-    expect(r.saltG).toBeCloseTo(11.18, 2);
-    expect(r.totalDoughG).toBeCloseTo(975 + r.saltG, 6);
+    // 2% of added flour: 0.02 × 500
+    expect(r.saltG).toBeCloseTo(10, 6);
+    expect(r.totalDoughG).toBeCloseTo(985, 6);
   });
 
   test('5% starter keeps the dough at 985 g: hand-checked numbers', () => {
@@ -19,7 +19,8 @@ describe('buildRecipe', () => {
     expect(r.addedFlourG).toBeCloseTo(542.86, 1);
     expect(r.starterG).toBeCloseTo(27.14, 1);
     expect(r.waterG).toBeCloseTo(405.0, 1);
-    expect(r.saltG).toBeCloseTo(11.18, 2);
+    // 2% of added flour: 0.02 × 542.86
+    expect(r.saltG).toBeCloseTo(10.86, 2);
     expect(r.totalDoughG).toBeCloseTo(975 + r.saltG, 6);
   });
 
@@ -30,8 +31,7 @@ describe('buildRecipe', () => {
       expect(r.addedFlourG + r.starterFlourG).toBeCloseTo(base.addedFlourG + base.starterFlourG, 6);
       expect(r.waterG + r.starterWaterG).toBeCloseTo(base.waterG + base.starterWaterG, 6);
       expect(r.trueHydrationPct).toBeCloseTo(base.trueHydrationPct, 6);
-      expect(r.saltG).toBeCloseTo(base.saltG, 6);
-      expect(r.totalDoughG).toBeCloseTo(base.totalDoughG, 6);
+      expect(r.saltG / r.addedFlourG).toBeCloseTo(0.02, 6);
       expect(r.starterG / r.addedFlourG).toBeCloseTo(pct / 100, 6);
     }
     expect(base.trueHydrationPct).toBeCloseTo(74.5, 1);

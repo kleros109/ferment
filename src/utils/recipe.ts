@@ -3,8 +3,9 @@
  * 450 g bread flour, 50 g whole wheat, 100 g starter (70% hydration),
  * 375 g water. That fixes the dough's total flour (starter's included) and
  * total water, so the dough is the same size at any starter %. Less starter
- * means more added flour and water. Salt is 2% of all the flour, starter's
- * included (11.2 g), so it never changes with the starter %.
+ * means more added flour and water. Salt is 2% of the flour you add
+ * (bread + whole wheat), so 10 g at the baseline and a little more when
+ * less starter means more added flour.
  *
  * Starter % is starter weight / added flour (baker's %), the convention of
  * Tom Cucuzza's timetables, so it feeds the bulk-time estimator directly.
@@ -13,7 +14,7 @@ export interface RecipeInput {
   baseFlourG: number; // added flour in the baseline (bread + whole wheat)
   baseStarterPct: number; // starter % of the baseline
   baseWaterG: number; // added water in the baseline
-  saltPct: number; // of ALL flour, the starter's included
+  saltPct: number; // of the flour you add (bread + whole wheat), not the starter's
   starterPct: number; // starter / added flour, for this bake
   starterHydrationPct: number; // water / flour inside the starter
   wholeWheatPct: number; // share of the added flour
@@ -55,7 +56,7 @@ export function buildRecipe(r: RecipeInput): Recipe {
   const starterWater = starter - starterFlour;
   const water = Math.max(0, totalWater - starterWater);
   const wholeWheat = (r.wholeWheatPct / 100) * addedFlour;
-  const salt = (r.saltPct / 100) * totalFlour;
+  const salt = (r.saltPct / 100) * addedFlour;
   return {
     breadFlourG: addedFlour - wholeWheat,
     wholeWheatG: wholeWheat,
