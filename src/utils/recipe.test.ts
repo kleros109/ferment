@@ -18,7 +18,9 @@ describe('buildRecipe', () => {
     expect(r.addedFlourG).toBeCloseTo(542.86, 1);
     expect(r.starterG).toBeCloseTo(27.14, 1);
     expect(r.waterG).toBeCloseTo(405.0, 1);
-    expect(r.totalDoughG).toBeCloseTo(985, 6);
+    // salt stays 2% of added flour: 0.02 × 542.86
+    expect(r.saltG).toBeCloseTo(10.86, 2);
+    expect(r.totalDoughG).toBeCloseTo(985 + (r.saltG - 10), 6);
   });
 
   test('total flour, total water and starter % hold at any starter %', () => {

@@ -284,7 +284,7 @@ export default function App() {
       waterWeight: Math.round(r.waterG),
       starterWeight: Math.round(r.starterG),
       starterHydration: data.starterHydrationPct,
-      saltWeight: Math.round(r.saltG),
+      saltWeight: Math.round(r.saltG * 10) / 10,
       calculatedHydration: data.hydrationPct,
       proofMode: data.proofMode,
       initialDoughTemp: data.doughTempF,

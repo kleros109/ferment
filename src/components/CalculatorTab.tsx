@@ -403,7 +403,7 @@ export function CalculatorTab({
                 Based on your house recipe at 20% starter: {Math.round(baseFlourG * (1 - wholeWheatPct / 100))} g bread flour,{' '}
                 {Math.round((baseFlourG * wholeWheatPct) / 100)} g whole wheat, {Math.round(baseFlourG * 0.2)} g starter, {baseWaterG} g
                 water, {saltG} g salt. Other starter amounts keep the same total flour and water (starter’s included), so the dough
-                stays the same size: less starter means more flour and water. Change the base in Fine-tune.
+                stays the same size: less starter means more flour and water. Salt stays {((saltG / baseFlourG) * 100).toFixed(1)}% of the flour you add. Change the base in Fine-tune.
               </InfoTip>
             </div>
             <div className="text-xs text-stone-500 dark:text-stone-400">
@@ -414,7 +414,7 @@ export function CalculatorTab({
             {recipeRows.map(([name, grams]) => (
               <div key={name} className="flex items-center justify-between py-2">
                 <span className="text-sm">{name}</span>
-                <span className="font-mono text-lg font-bold">{g(grams)}</span>
+                <span className="font-mono text-lg font-bold">{name === 'Salt' ? `${grams.toFixed(1)} g` : g(grams)}</span>
               </div>
             ))}
           </div>
