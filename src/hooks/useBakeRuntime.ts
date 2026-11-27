@@ -21,15 +21,15 @@ export const BAKE_RUNTIME_STORAGE_KEY = 'ferment_bake_runtime';
 
 /** The nine-step sequence every bake surface consumes; index + 1 is the step number. */
 export const BAKE_STEPS = [
-  { title: 'Mix & Starting Volume', hint: 'Level the dough, then mark the starting line on the vessel.' },
-  { title: 'Fold Handling Rounds', hint: 'Fold rounds are spaced 30 minutes apart.' },
-  { title: 'Dough Temp & Target Rise', hint: 'Probe the dough centre right after the last fold.' },
-  { title: 'Monitor Volume & Rise', hint: 'Ignore the clock - cut off when the dough reaches the mark.' },
-  { title: 'Divide & Preshape', hint: 'Preshape, rest 25-30 min, then final shape into the banneton.' },
-  { title: 'Final Proof & Cold Retard', hint: 'Shaped dough goes into the fridge. Fermentation finishes here.' },
-  { title: 'Scoring & Baking', hint: 'Bake cold straight from the fridge - do not warm the dough up.' },
-  { title: 'Crumb Assessment', hint: 'Slice through the centre once the loaf has cooled 90 minutes.' },
-  { title: 'Calibration', hint: 'Calibration rule: repeat the bake, change only the percent rise.' },
+  { title: 'Mix and start bulk', hint: 'Weigh ingredients, mix in starter, and start the bulk clock.' },
+  { title: 'Fold rounds', hint: 'Space 3 to 5 fold rounds 30 minutes apart.' },
+  { title: 'Vessel mark and temp', hint: 'Move to a straight-sided vessel, probe the center, and mark the cutoff line.' },
+  { title: 'Monitor rise and temp', hint: 'Watch volume and dough temp. Cut off when dough hits the mark.' },
+  { title: 'Divide and preshape', hint: 'Preshape gently, rest 25-30 min, then shape into the banneton.' },
+  { title: 'Final proof', hint: 'Fermentation finishes here before baking.' },
+  { title: 'Preheat, score, and bake', hint: 'Preheat the Dutch oven 30-45 min, then bake straight from the fridge.' },
+  { title: 'Assess the crumb', hint: 'Cool at least 90 minutes, slice through the center, and read the crumb.' },
+  { title: 'Calibration', hint: 'Repeat identical conditions next time and change only the target rise.' },
 ] as const;
 
 export const TOTAL_STEPS = BAKE_STEPS.length;

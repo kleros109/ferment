@@ -20,6 +20,8 @@ import {
   getGuideForTemperature,
   calculateTargetVolume,
   calculateDomeVolume,
+  getCalibrationDelta,
+  getCalibratedTargetRise,
 } from '../utils/fermentCalculations';
 import { CRUMB_DIAGNOSIS_DATA } from '../data/sourdoughData';
 import { Button } from './ui/button';
@@ -81,15 +83,21 @@ export function ActiveTrackerTab({
     runtime.startTimer(30, `Round ${newRound.roundNumber + 1} fold`);
   };
 
+  // Update target rise based on measured temperature (fridge cold retard only)
   const handleUpdateDoughTemp = (newTempF: number) => {
-    const guide = getGuideForTemperature(newTempF);
-    const targetCalc = calculateTargetVolume(session.startingVolumeMl, guide.targetRise, 50);
-    setSession((prev) => ({
-      ...prev,
-      endingDoughTemp: newTempF,
-      targetRisePercent: guide.targetRise,
-      targetVolumeMl: targetCalc.rounded,
-    }));
+    setSession((prev) => {
+      if (prev.proofMode === 'counter') {
+        return { ...prev, endingDoughTemp: newTempF };
+      }
+      const guide = getGuideForTemperature(newTempF);
+      const targetCalc = calculateTargetVolume(prev.startingVolumeMl, guide.targetRise, 50);
+      return {
+        ...prev,
+        endingDoughTemp: newTempF,
+        targetRisePercent: guide.targetRise,
+        targetVolumeMl: targetCalc.rounded,
+      };
+    });
   };
 
   const applyQuickPreset = (preset: TimerQuickPreset) => {
@@ -660,63 +668,95 @@ export function ActiveTrackerTab({
           {currentStep === 6 && (
             <Card>
               <CardContent className="p-5 sm:p-6 space-y-5">
-                <div>
-                  <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
-                    6. Cold retard in the fridge
-                  </h2>
-                  <p className="text-[15px] text-[var(--ink-muted)] mt-1">
-                    Cover the banneton and chill 8-16 hours at 37-39°F (3-4°C).
-                  </p>
-                </div>
+                {session.proofMode === 'counter' ? (
+                  <>
+                    <div>
+                      <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                        6. Counter final proof
+                      </h2>
+                      <p className="text-[15px] text-[var(--ink-muted)] mt-1">
+                        Proof shaped dough on the counter for 2 to 3 hours until a light poke springs back slowly halfway.
+                      </p>
+                    </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--border-hairline)]">
-                  <div>
-                    <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
-                      Retard duration (hours)
-                    </label>
-                    <Input
-                      type="number"
-                      value={session.coldRetardHours || 14}
-                      onChange={(e) => setSession((prev) => ({ ...prev, coldRetardHours: parseInt(e.target.value) || 12 }))}
-                      className="tabular-nums"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
-                      Fridge temperature (°{tempUnit})
-                    </label>
-                    <Input
-                      type="number"
-                      step={tempUnit === 'F' ? 1 : 0.5}
-                      value={tempUnit === 'F' ? session.fridgeTempF || 39 : fahrenheitToCelsius(session.fridgeTempF || 39)}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value) || 4;
-                        setSession((prev) => ({
-                          ...prev,
-                          fridgeTempF: tempUnit === 'F' ? Math.round(val) : Math.round(val * 1.8 + 32),
-                        }));
-                      }}
-                      className="tabular-nums"
-                    />
-                  </div>
-                </div>
+                    <div className="pt-4 border-t border-[var(--border-hairline)]">
+                      <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
+                        Counter proof duration (hours)
+                      </label>
+                      <Input
+                        type="number"
+                        step={0.5}
+                        min={1}
+                        max={4.5}
+                        value={session.counterProofHours ?? 2.5}
+                        onChange={(e) =>
+                          setSession((prev) => ({ ...prev, counterProofHours: parseFloat(e.target.value) || 2.5 }))
+                        }
+                        className="tabular-nums max-w-[180px]"
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                        6. Cold retard in the fridge
+                      </h2>
+                      <p className="text-[15px] text-[var(--ink-muted)] mt-1">
+                        Cover the banneton and chill 8-16 hours at 37-39°F (3-4°C).
+                      </p>
+                    </div>
 
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => setShowCoolingCurve(!showCoolingCurve)}
-                    className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
-                  >
-                    <span>Why 8-16 hours works the same</span>
-                    {showCoolingCurve ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                  </button>
-                  {showCoolingCurve && (
-                    <p className="mt-2 text-[15px] text-[var(--ink-secondary)] leading-relaxed max-w-[65ch]">
-                      Warm shaped dough takes 8 to 10 hours to cool to 39°F (4°C). Once the core reaches 39°F, yeast
-                      fermentation pauses, so 10 hours and 14 hours proof almost identically.
-                    </p>
-                  )}
-                </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--border-hairline)]">
+                      <div>
+                        <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
+                          Retard duration (hours)
+                        </label>
+                        <Input
+                          type="number"
+                          value={session.coldRetardHours || 14}
+                          onChange={(e) => setSession((prev) => ({ ...prev, coldRetardHours: parseInt(e.target.value) || 12 }))}
+                          className="tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
+                          Fridge temperature (°{tempUnit})
+                        </label>
+                        <Input
+                          type="number"
+                          step={tempUnit === 'F' ? 1 : 0.5}
+                          value={tempUnit === 'F' ? session.fridgeTempF || 39 : fahrenheitToCelsius(session.fridgeTempF || 39)}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value) || 4;
+                            setSession((prev) => ({
+                              ...prev,
+                              fridgeTempF: tempUnit === 'F' ? Math.round(val) : Math.round(val * 1.8 + 32),
+                            }));
+                          }}
+                          className="tabular-nums"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setShowCoolingCurve(!showCoolingCurve)}
+                        className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                      >
+                        <span>Why 8-16 hours works the same</span>
+                        {showCoolingCurve ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      </button>
+                      {showCoolingCurve && (
+                        <p className="mt-2 text-[15px] text-[var(--ink-secondary)] leading-relaxed max-w-[65ch]">
+                          Warm shaped dough takes 8 to 10 hours to cool to 39°F (4°C). Once the core reaches 39°F, yeast
+                          fermentation pauses, so 10 hours and 14 hours proof almost identically.
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
 
                 <div className="flex justify-between pt-3 border-t border-[var(--border-hairline)]">
                   <Button type="button" variant="ghost" onClick={() => setCurrentStep(5)}>
@@ -736,37 +776,50 @@ export function ActiveTrackerTab({
               <CardContent className="p-5 sm:p-6 space-y-5">
                 <div>
                   <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
-                    7. Score and bake straight from the fridge
+                    7. Preheat, score, and bake
                   </h2>
                   <p className="text-[15px] text-[var(--ink-muted)] mt-1">
-                    Bake cold directly from the refrigerator. Do not let the dough warm up on the counter.
+                    {session.proofMode === 'counter'
+                      ? 'Preheat the Dutch oven 30-45 minutes before scoring and loading the proofed loaf.'
+                      : 'Preheat the Dutch oven 30-45 minutes, then bake cold straight from the fridge.'}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-hairline)] rounded-xl bg-[var(--surface-subtle)] text-center tabular-nums">
                   <div className="p-4">
                     <div className="text-[13px] text-[var(--ink-muted)]">Preheat Dutch oven</div>
-                    <div className="font-display text-[20px] font-bold text-[var(--ink-primary)] mt-0.5">500°F / 260°C</div>
+                    <div className="font-display text-[20px] font-bold text-[var(--ink-primary)] mt-0.5">
+                      {tempUnit === 'F' ? `${session.preheatTempF || 500}°F` : `${fahrenheitToCelsius(session.preheatTempF || 500)}°C`}
+                    </div>
                     <div className="text-[13px] text-[var(--ink-muted)] mt-0.5">30-45 min</div>
                   </div>
                   <div className="p-4">
                     <div className="text-[13px] text-[var(--ink-muted)]">Lid on (steam)</div>
-                    <div className="font-display text-[20px] font-bold text-[var(--ink-primary)] mt-0.5">450°F · 20 min</div>
+                    <div className="font-display text-[20px] font-bold text-[var(--ink-primary)] mt-0.5">
+                      {tempUnit === 'F' ? `${session.bakeTempF || 450}°F` : `${fahrenheitToCelsius(session.bakeTempF || 450)}°C`} ·{' '}
+                      {session.lidOnMinutes || 20} min
+                    </div>
                     <div className="text-[13px] text-[var(--ink-muted)] mt-0.5">Oven spring</div>
                   </div>
                   <div className="p-4">
                     <div className="text-[13px] text-[var(--ink-muted)]">Lid off (crust)</div>
-                    <div className="font-display text-[20px] font-bold text-[var(--ink-primary)] mt-0.5">450°F · 20 min</div>
+                    <div className="font-display text-[20px] font-bold text-[var(--ink-primary)] mt-0.5">
+                      {tempUnit === 'F' ? `${session.bakeTempF || 450}°F` : `${fahrenheitToCelsius(session.bakeTempF || 450)}°C`} ·{' '}
+                      {session.lidOffMinutes || 20} min
+                    </div>
                     <div className="text-[13px] text-[var(--ink-muted)] mt-0.5">Deep mahogany crust</div>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="secondary" size="sm" onClick={() => runtime.startTimer(20, 'Bake: lid on (steam)')}>
-                    Start 20m lid on
+                  <Button type="button" variant="secondary" size="sm" onClick={() => runtime.startTimer(45, 'Preheat Dutch oven')}>
+                    Start 45m preheat
                   </Button>
-                  <Button type="button" variant="secondary" size="sm" onClick={() => runtime.startTimer(20, 'Bake: lid off (crust)')}>
-                    Start 20m lid off
+                  <Button type="button" variant="secondary" size="sm" onClick={() => runtime.startTimer(session.lidOnMinutes || 20, 'Bake: lid on (steam)')}>
+                    Start {session.lidOnMinutes || 20}m lid on
+                  </Button>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => runtime.startTimer(session.lidOffMinutes || 20, 'Bake: lid off (crust)')}>
+                    Start {session.lidOffMinutes || 20}m lid off
                   </Button>
                   <Button type="button" variant="secondary" size="sm" onClick={() => runtime.startTimer(90, 'Cooling (wait before slicing)')}>
                     Start 90m cooldown
@@ -864,41 +917,33 @@ export function ActiveTrackerTab({
                 <div className="p-5 rounded-xl bg-[var(--surface-subtle)] space-y-2">
                   <div className="text-[13px] text-[var(--ink-muted)]">Recommended next target</div>
 
-                  {session.crumbOutcome === 'underproofed' && (
-                    <>
-                      <div className="font-display text-[24px] font-bold tabular-nums text-[var(--ink-primary)]">
-                        {session.targetRisePercent}% → {session.targetRisePercent + 10}% (+10%)
-                      </div>
-                      <p className="text-[15px] text-[var(--ink-secondary)] max-w-[60ch]">
-                        Raise your target rise by 10% next time at{' '}
-                        {tempUnit === 'F' ? `${session.endingDoughTemp}°F` : `${fahrenheitToCelsius(session.endingDoughTemp)}°C`}.
-                      </p>
-                    </>
-                  )}
-
-                  {session.crumbOutcome === 'overproofed' && (
-                    <>
-                      <div className="font-display text-[24px] font-bold tabular-nums text-[var(--ink-primary)]">
-                        {session.targetRisePercent}% → {Math.max(20, session.targetRisePercent - 10)}% (-10%)
-                      </div>
-                      <p className="text-[15px] text-[var(--ink-secondary)] max-w-[60ch]">
-                        Lower your target rise by 10% next time at{' '}
-                        {tempUnit === 'F' ? `${session.endingDoughTemp}°F` : `${fahrenheitToCelsius(session.endingDoughTemp)}°C`}, and check
-                        that your fridge stays at 39°F (4°C).
-                      </p>
-                    </>
-                  )}
-
                   {session.crumbOutcome === 'perfect' && (
                     <>
                       <div className="font-display text-[24px] font-bold tabular-nums text-[var(--ink-primary)]">
                         {session.targetRisePercent}% (locked in)
                       </div>
                       <p className="text-[15px] text-[var(--ink-secondary)] max-w-[60ch]">
-                        You hit the sweet spot for this formula and temperature. Repeat the same target next time.
+                        You hit the sweet spot for this formula and temperature. Plan will reuse this target next time.
                       </p>
                     </>
                   )}
+
+                  {session.crumbOutcome && session.crumbOutcome !== 'perfect' && (() => {
+                    const delta = getCalibrationDelta(session.crumbOutcome);
+                    const nextRise = getCalibratedTargetRise(session.targetRisePercent, session.crumbOutcome);
+                    return (
+                      <>
+                        <div className="font-display text-[24px] font-bold tabular-nums text-[var(--ink-primary)]">
+                          {session.targetRisePercent}% → {nextRise}% ({delta > 0 ? `+${delta}%` : `${delta}%`})
+                        </div>
+                        <p className="text-[15px] text-[var(--ink-secondary)] max-w-[60ch]">
+                          {delta > 0 ? 'Raise' : 'Lower'} your target rise by {Math.abs(delta)}% next time at{' '}
+                          {tempUnit === 'F' ? `${session.endingDoughTemp}°F` : `${fahrenheitToCelsius(session.endingDoughTemp)}°C`}.
+                          {delta < 0 ? ' Confirm your fridge stays at 39°F (4°C) or cooler.' : ''}
+                        </p>
+                      </>
+                    );
+                  })()}
 
                   {!session.crumbOutcome && (
                     <p className="text-[15px] text-[var(--ink-muted)]">
@@ -915,7 +960,11 @@ export function ActiveTrackerTab({
                     type="button"
                     size="lg"
                     onClick={() => {
-                      const completed = { ...session, status: 'completed' as const };
+                      const completed: BakeSession = {
+                        ...session,
+                        calibrationAdjustmentPercent: getCalibrationDelta(session.crumbOutcome),
+                        status: 'completed',
+                      };
                       setSession(completed);
                       onSaveToLog(completed);
                     }}

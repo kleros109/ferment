@@ -1,23 +1,52 @@
-import { useState } from 'react';
+import { useState, Dispatch, SetStateAction } from 'react';
 import { CheckCircle2, Circle, RotateCcw, Info } from 'lucide-react';
 import { BULK_O_MATIC_CRITERIA } from '../data/sourdoughData';
+import { BakeSession } from '../types';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { Progress } from './ui/progress';
 import { InfoTip } from './ui/info-tip';
 
 interface BulkOMaticTabProps {
+  session?: BakeSession;
+  setSession?: Dispatch<SetStateAction<BakeSession>>;
   onProceedToShape?: () => void;
 }
 
-/** Tom Cucuzza's nine Bulk-o-Matic signs as a tick list. Details sit behind the ⓘ on each row. */
-export function BulkOMaticTab({ onProceedToShape }: BulkOMaticTabProps) {
-  const [checkedIds, setCheckedIds] = useState<string[]>([]);
+/**
+ * Tom Cucuzza's nine Bulk-o-Matic signs as a tick list.
+ * Persists checked signs onto the active bake session and auto-checks
+ * Criterion #9 (Temp & Volume Synchronization) once cutoff volume is reached.
+ */
+export function BulkOMaticTab({ session, setSession, onProceedToShape }: BulkOMaticTabProps) {
+  const [localChecked, setLocalChecked] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
-  const toggle = (id: string) =>
-    setCheckedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
-  const score = checkedIds.length;
+  const isLinkedToBake = Boolean(session && setSession && session.status === 'in_progress');
+  const storedIds = isLinkedToBake ? (session?.checkedBulkCriteria ?? []) : localChecked;
+
+  const volumeSynced = Boolean(
+    isLinkedToBake &&
+      session &&
+      session.actualEndingVolumeMl !== undefined &&
+      session.targetVolumeMl > session.startingVolumeMl &&
+      session.actualEndingVolumeMl >= session.targetVolumeMl
+  );
+
+  const effectiveIds = volumeSynced && !storedIds.includes('c9') ? [...storedIds, 'c9'] : storedIds;
+
+  const setIds = (updater: (prev: string[]) => string[]) => {
+    if (isLinkedToBake && setSession) {
+      setSession((prev) => ({ ...prev, checkedBulkCriteria: updater(prev.checkedBulkCriteria ?? []) }));
+    } else {
+      setLocalChecked(updater);
+    }
+  };
+
+  const toggle = (id: string) =>
+    setIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  const score = effectiveIds.length;
   const total = BULK_O_MATIC_CRITERIA.length;
   const status = score >= 8 ? 'Ready to shape' : score >= 5 ? 'Getting close' : 'Not ready yet';
 
@@ -37,13 +66,13 @@ export function BulkOMaticTab({ onProceedToShape }: BulkOMaticTabProps) {
             <span className="font-display text-[20px] font-bold tabular-nums text-[var(--ink-primary)]">
               {score}/{total}
             </span>
-            {score > 0 && (
+            {storedIds.length > 0 && (
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Reset checklist"
-                onClick={() => setCheckedIds([])}
+                onClick={() => setIds(() => [])}
               >
                 <RotateCcw className="w-4 h-4" />
               </Button>
@@ -56,7 +85,8 @@ export function BulkOMaticTab({ onProceedToShape }: BulkOMaticTabProps) {
 
       <Card className="divide-y divide-[var(--border-hairline)]">
         {BULK_O_MATIC_CRITERIA.map((c) => {
-          const on = checkedIds.includes(c.id);
+          const on = effectiveIds.includes(c.id);
+          const autoMet = c.id === 'c9' && volumeSynced;
           return (
             <div key={c.id} className="px-4 py-3.5">
               <div className="flex items-center gap-3">
@@ -70,8 +100,17 @@ export function BulkOMaticTab({ onProceedToShape }: BulkOMaticTabProps) {
                   ) : (
                     <Circle className="w-5 h-5 shrink-0 text-[var(--ink-muted)]" />
                   )}
-                  <span className={`text-[15px] ${on ? 'font-semibold text-[var(--ink-primary)]' : 'text-[var(--ink-secondary)]'}`}>
-                    {c.title}
+                  <span className="min-w-0">
+                    <span
+                      className={`block text-[15px] ${on ? 'font-semibold text-[var(--ink-primary)]' : 'text-[var(--ink-secondary)]'}`}
+                    >
+                      {c.title}
+                    </span>
+                    {autoMet && (
+                      <span className="block text-[13px] text-[var(--ink-muted)] tabular-nums">
+                        Met from bake volume ({session?.actualEndingVolumeMl} / {session?.targetVolumeMl} mL)
+                      </span>
+                    )}
                   </span>
                 </button>
                 <button

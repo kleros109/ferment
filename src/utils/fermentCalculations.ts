@@ -1,5 +1,79 @@
 import { DOUGH_TEMP_GUIDE } from '../data/sourdoughData';
-import { TempGuideEntry } from '../types';
+import { BakeSession, CrumbOutcome, TempGuideEntry } from '../types';
+
+export const CALIBRATION_MIN_RISE = 20;
+export const CALIBRATION_MAX_RISE = 130;
+const SAMPLE_CALIBRATION_IDS = new Set(['bake-sample-1']);
+
+export function getCalibrationDelta(outcome?: CrumbOutcome): number {
+  switch (outcome) {
+    case 'severely_underproofed':
+      return 15;
+    case 'underproofed':
+      return 10;
+    case 'overproofed':
+      return -10;
+    case 'severely_overproofed':
+      return -15;
+    case 'perfect':
+    default:
+      return 0;
+  }
+}
+
+export function getCalibratedTargetRise(currentTarget: number, outcome?: CrumbOutcome): number {
+  const next = currentTarget + getCalibrationDelta(outcome);
+  return Math.min(CALIBRATION_MAX_RISE, Math.max(CALIBRATION_MIN_RISE, Math.round(next)));
+}
+
+export interface TargetRiseCalibration {
+  targetRise: number;
+  deltaFromTable: number;
+  basedOnDate: string;
+  basedOnTempF: number;
+  outcome: CrumbOutcome;
+}
+
+/**
+ * Closes the TSJ calibration loop for Plan: finds the most recent completed
+ * fridge-proof bake within ±1°F of `doughTempF` (ignoring built-in sample data)
+ * and returns its calibrated target rise for the next bake.
+ */
+export function calibrateTargetRiseForTemp(
+  logs: BakeSession[],
+  doughTempF: number
+): TargetRiseCalibration | null {
+  const roundedTargetTemp = Math.round(doughTempF);
+  const candidates = logs
+    .filter(
+      (s) =>
+        s.status === 'completed' &&
+        !SAMPLE_CALIBRATION_IDS.has(s.id) &&
+        s.proofMode !== 'counter' &&
+        !!s.crumbOutcome &&
+        typeof s.endingDoughTemp === 'number' &&
+        Math.abs(Math.round(s.endingDoughTemp) - roundedTargetTemp) <= 1
+    )
+    .sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      const distA = Math.abs(Math.round(a.endingDoughTemp) - roundedTargetTemp);
+      const distB = Math.abs(Math.round(b.endingDoughTemp) - roundedTargetTemp);
+      return distA - distB;
+    });
+
+  const latest = candidates[0];
+  if (!latest || !latest.crumbOutcome) return null;
+
+  const targetRise = getCalibratedTargetRise(latest.targetRisePercent, latest.crumbOutcome);
+  const tableTarget = getGuideForTemperature(doughTempF).targetRise;
+  return {
+    targetRise,
+    deltaFromTable: targetRise - tableTarget,
+    basedOnDate: latest.date,
+    basedOnTempF: Math.round(latest.endingDoughTemp),
+    outcome: latest.crumbOutcome,
+  };
+}
 
 export function fahrenheitToCelsius(f: number): number {
   return Math.round(((f - 32) * 5) / 9 * 10) / 10;

@@ -11,7 +11,12 @@ import { BakersLogTab } from './components/BakersLogTab';
 import { ReferencesTab } from './components/ReferencesTab';
 import { useBakeRuntime } from './hooks/useBakeRuntime';
 import { BakeSession, ProofMode, TempUnit } from './types';
-import { calculateTargetVolume, fahrenheitToCelsius, getGuideForTemperature } from './utils/fermentCalculations';
+import {
+  calculateTargetVolume,
+  fahrenheitToCelsius,
+  getCalibratedTargetRise,
+  getGuideForTemperature,
+} from './utils/fermentCalculations';
 import { WaterTempInline } from './components/WaterTempInline';
 import type { Recipe } from './utils/recipe';
 
@@ -257,6 +262,7 @@ export default function App() {
   // Handler: Start a bake from the Calculator tab
   const handleStartBakeFromCalculator = (data: {
     doughTempF: number;
+    waterTempF?: number;
     flourGrams: number;
     startingVolumeMl: number;
     targetRisePercent: number;
@@ -267,7 +273,6 @@ export default function App() {
     hydrationPct: number;
     starterHydrationPct: number;
   }) => {
-    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const r = data.recipe;
     const bread = Math.round(r.breadFlourG);
     const ww = Math.round(r.wholeWheatG);
@@ -275,28 +280,47 @@ export default function App() {
       ...DEFAULT_ACTIVE_SESSION,
       id: `bake-${Date.now()}`,
       date: new Date().toISOString().split('T')[0],
-      mixTime: nowTime,
+      // Clock starts on Step 1 when starter hits the flour, not while weighing.
+      mixTime: '',
       flour1Name: 'Bread flour',
       flour1Weight: bread,
       flour2Name: 'Whole wheat',
       flour2Weight: ww,
       totalFlourWeight: bread + ww,
       waterWeight: Math.round(r.waterG),
+      waterTempF: data.waterTempF,
       starterWeight: Math.round(r.starterG),
       starterHydration: data.starterHydrationPct,
       saltWeight: Math.round(r.saltG * 10) / 10,
       calculatedHydration: data.hydrationPct,
       proofMode: data.proofMode,
+      counterProofHours: 2.5,
       initialDoughTemp: data.doughTempF,
       endingDoughTemp: data.doughTempF,
       startingVolumeMl: data.startingVolumeMl,
       targetRisePercent: data.targetRisePercent,
       targetVolumeMl: data.targetVolumeMl,
+      actualEndingVolumeMl: undefined,
+      isDomed: false,
+      domeLowPointMl: undefined,
+      domeHighPointMl: undefined,
+      checkedBulkCriteria: [],
       handlingRounds: [],
       status: 'in_progress',
     };
     setActiveSession(newSession);
     setCurrentTab(mobileBakeTab());
+  };
+
+  // Handler: Abandon / discard an active bake without saving to log
+  const handleAbandonBake = () => {
+    setActiveSession({
+      ...DEFAULT_ACTIVE_SESSION,
+      id: `bake-${Date.now()}`,
+      date: new Date().toISOString().split('T')[0],
+      mixTime: '',
+      status: 'planning',
+    });
   };
 
   // Handler: Export full bake log as JSON download
@@ -341,26 +365,25 @@ export default function App() {
 
   // Handler: Calibrate new bake from a past bake
   const handleCalibrateNewBake = (prevSession: BakeSession) => {
-    let calibratedRise = prevSession.targetRisePercent;
-    if (prevSession.crumbOutcome === 'underproofed') {
-      calibratedRise += 10;
-    } else if (prevSession.crumbOutcome === 'overproofed') {
-      calibratedRise = Math.max(20, calibratedRise - 10);
-    }
+    const calibratedRise = getCalibratedTargetRise(prevSession.targetRisePercent, prevSession.crumbOutcome);
     const targetCalc = calculateTargetVolume(prevSession.startingVolumeMl, calibratedRise, 50);
 
-    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const newSession: BakeSession = {
       ...prevSession,
       id: `bake-${Date.now()}`,
       date: new Date().toISOString().split('T')[0],
-      mixTime: nowTime,
+      mixTime: '',
       targetRisePercent: calibratedRise,
       targetVolumeMl: targetCalc.rounded,
       actualEndingVolumeMl: undefined,
+      isDomed: false,
+      domeLowPointMl: undefined,
+      domeHighPointMl: undefined,
+      checkedBulkCriteria: [],
       bulkEndTime: undefined,
       handlingRounds: [],
       crumbOutcome: undefined,
+      calibrationAdjustmentPercent: undefined,
       crumbNotes: `Calibrated from bake ${prevSession.date}: adjusted target rise to ${calibratedRise}%.`,
       status: 'in_progress',
     };
@@ -473,6 +496,7 @@ export default function App() {
             onOpenSteps={() => setCurrentTab('tracker')}
             onOpenCheck={() => setCurrentTab('bulk-o-matic')}
             onStartNewBake={() => setCurrentTab('plan')}
+            onAbandonBake={handleAbandonBake}
           />
         )}
 
@@ -489,6 +513,8 @@ export default function App() {
 
         {currentTab === 'bulk-o-matic' && (
           <BulkOMaticTab
+            session={activeSession}
+            setSession={setActiveSession}
             onProceedToShape={() => setCurrentTab('bake')}
           />
         )}

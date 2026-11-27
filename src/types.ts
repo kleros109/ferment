@@ -2,6 +2,13 @@ export type TempUnit = 'F' | 'C';
 
 export type ProofMode = 'fridge' | 'counter';
 
+export type CrumbOutcome =
+  | 'severely_underproofed'
+  | 'underproofed'
+  | 'perfect'
+  | 'overproofed'
+  | 'severely_overproofed';
+
 export interface TempGuideEntry {
   tempF: number;
   tempC: number;
@@ -43,12 +50,13 @@ export interface BakeSession {
   starterWeight: number;
   starterHydration: number;
   waterWeight: number;
+  waterTempF?: number;
   saltWeight: number;
   inclusionsWeight?: number;
   inclusionsNote?: string;
   calculatedHydration: number; // including starter
   proofMode?: ProofMode;
-  
+
   // Two Factor inputs
   initialDoughTemp: number;
   endingDoughTemp: number;
@@ -60,29 +68,31 @@ export interface BakeSession {
   isDomed?: boolean;
   domeLowPointMl?: number;
   domeHighPointMl?: number;
-  
+  checkedBulkCriteria?: string[];
+
   // Timing
   mixTime: string;
   handlingRounds: BulkFoldRound[];
   bulkEndTime?: string;
   totalFermentDuration?: string;
   benchRestDurationMinutes?: number;
-  
-  // Cold retard
+
+  // Final proof (cold retard or counter proof)
   fridgeTempF?: number;
   coldRetardHours?: number;
+  counterProofHours?: number;
   postFridgeTempF?: number;
-  
+
   // Bake
   preheatTempF?: number;
   bakeTempF?: number;
   lidOnMinutes?: number;
   lidOffMinutes?: number;
-  
+
   // Assessment
-  crumbOutcome?: 'underproofed' | 'perfect' | 'overproofed';
+  crumbOutcome?: CrumbOutcome;
   crumbNotes?: string;
-  calibrationAdjustmentPercent?: number; // e.g. +10 or -10
+  calibrationAdjustmentPercent?: number; // e.g. +15, +10, 0, -10, -15
   status: 'planning' | 'in_progress' | 'completed';
 }
 

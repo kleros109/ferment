@@ -11,10 +11,17 @@ import {
   Clock,
   Check,
 } from 'lucide-react';
-import { BakeSession, BulkFoldRound, TempUnit } from '../types';
-import { calculateTargetVolume, fahrenheitToCelsius, getGuideForTemperature } from '../utils/fermentCalculations';
+import { BakeSession, BulkFoldRound, CrumbOutcome, TempUnit } from '../types';
+import {
+  calculateDomeVolume,
+  calculateTargetVolume,
+  fahrenheitToCelsius,
+  getCalibratedTargetRise,
+  getCalibrationDelta,
+  getGuideForTemperature,
+} from '../utils/fermentCalculations';
 import { elapsedSinceMix, formatClockTime, formatDuration, formatElapsed } from '../utils/time';
-import { CRUMB_DIAGNOSIS_DATA } from '../data/sourdoughData';
+import { BULK_O_MATIC_CRITERIA, CRUMB_DIAGNOSIS_DATA } from '../data/sourdoughData';
 import { BakeRuntimeController, BAKE_STEPS, TOTAL_STEPS } from '../hooks/useBakeRuntime';
 import { Button } from './ui/button';
 import { Progress } from './ui/progress';
@@ -35,7 +42,8 @@ const VOLUME_STEP_ML = 25;
 const TEMP_MIN_F = 60;
 const TEMP_MAX_F = 86;
 
-type BakeTimerPreset = 'lid-on' | 'lid-off' | 'cooldown';
+type BakeTimerPreset = 'preheat' | 'lid-on' | 'lid-off' | 'cooldown';
+type MeasureMode = 'flat' | 'domed';
 
 interface NowScreenProps {
   session: BakeSession;
@@ -46,6 +54,27 @@ interface NowScreenProps {
   onOpenSteps: () => void;
   onOpenCheck?: () => void;
   onStartNewBake: () => void;
+  onAbandonBake?: () => void;
+}
+
+function clockMinutesAgo(minutesAgo: number): string {
+  return new Date(Date.now() - minutesAgo * 60_000).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function shiftClockTime(clockStr: string, deltaMinutes: number): string {
+  const m = /^(\d{1,2}):(\d{2})(?:\s*([AP])\.?\s*M\.?)?$/i.exec(clockStr.trim());
+  if (!m) return clockMinutesAgo(0);
+  let hours = Number(m[1]);
+  const minutes = Number(m[2]);
+  if (m[3]) {
+    hours = (hours % 12) + (m[3].toUpperCase() === 'P' ? 12 : 0);
+  }
+  const d = new Date();
+  d.setHours(hours, minutes + deltaMinutes, 0, 0);
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 export function NowScreen({
@@ -57,10 +86,14 @@ export function NowScreen({
   onOpenSteps,
   onOpenCheck,
   onStartNewBake,
+  onAbandonBake,
 }: NowScreenProps) {
   const [foldType, setFoldType] = useState<BulkFoldRound['type']>('Stretch and Fold');
-  const [bakePreset, setBakePreset] = useState<BakeTimerPreset>('lid-on');
+  const [bakePreset, setBakePreset] = useState<BakeTimerPreset>('preheat');
+  const [mixOffsetMin, setMixOffsetMin] = useState<number>(0);
+  const [confirmDiscard, setConfirmDiscard] = useState<boolean>(false);
   const inProgress = session.status === 'in_progress';
+  const isCounterProof = session.proofMode === 'counter';
 
   const [, setElapsedTick] = useState(0);
   useEffect(() => {
@@ -72,7 +105,12 @@ export function NowScreen({
   const step = runtime.step;
   const startVolumeMl = session.startingVolumeMl;
   const cutoffMl = session.targetVolumeMl;
-  const measuredMl = session.actualEndingVolumeMl ?? startVolumeMl;
+  const measureMode: MeasureMode = session.isDomed ? 'domed' : 'flat';
+  const domeLowMl = session.domeLowPointMl ?? session.actualEndingVolumeMl ?? startVolumeMl;
+  const domeHighMl = session.domeHighPointMl ?? Math.max(domeLowMl, session.actualEndingVolumeMl ?? startVolumeMl);
+  const measuredMl = session.isDomed
+    ? calculateDomeVolume(domeLowMl, domeHighMl)
+    : session.actualEndingVolumeMl ?? startVolumeMl;
 
   const risePercent = startVolumeMl > 0 ? Math.round(((measuredMl - startVolumeMl) / startVolumeMl) * 100) : 0;
   const cutoffProgress =
@@ -94,12 +132,19 @@ export function NowScreen({
     });
   };
 
+  /**
+   * For fridge cold retard, dough temp sets target rise from Tom's table.
+   * For counter final proof, target rise stays anchored to flour protein.
+   */
   const applyDoughTemp = (next: Measurement) => {
     setSession((prev) => {
       const clamped = Math.min(
         TEMP_MAX_F,
         Math.max(TEMP_MIN_F, Math.round(typeof next === 'function' ? next(prev.endingDoughTemp) : next))
       );
+      if (prev.proofMode === 'counter') {
+        return { ...prev, endingDoughTemp: clamped };
+      }
       const guide = getGuideForTemperature(clamped);
       return {
         ...prev,
@@ -118,12 +163,88 @@ export function NowScreen({
     });
   };
 
+  const setCounterProofHours = (next: Measurement) => {
+    setSession((prev) => {
+      const current = prev.counterProofHours ?? 2.5;
+      const raw = typeof next === 'function' ? next(current) : next;
+      const clamped = Math.min(4.5, Math.max(1, Math.round(raw * 2) / 2));
+      return { ...prev, counterProofHours: clamped };
+    });
+  };
+
   const setMeasuredVolume = (next: Measurement) => {
     setSession((prev) => {
       const current = prev.actualEndingVolumeMl ?? prev.startingVolumeMl;
       const raw = typeof next === 'function' ? next(current) : next;
-      return { ...prev, actualEndingVolumeMl: Math.max(prev.startingVolumeMl, Math.round(raw)) };
+      return { ...prev, isDomed: false, actualEndingVolumeMl: Math.max(prev.startingVolumeMl, Math.round(raw)) };
     });
+  };
+
+  const setMeasureMode = (mode: MeasureMode) => {
+    setSession((prev) => {
+      if (mode === 'flat') {
+        return { ...prev, isDomed: false };
+      }
+      const base = prev.actualEndingVolumeMl ?? prev.startingVolumeMl;
+      const low = prev.domeLowPointMl ?? base;
+      const high = prev.domeHighPointMl ?? base;
+      return {
+        ...prev,
+        isDomed: true,
+        domeLowPointMl: low,
+        domeHighPointMl: Math.max(low, high),
+        actualEndingVolumeMl: calculateDomeVolume(low, Math.max(low, high)),
+      };
+    });
+  };
+
+  const setDomeLow = (next: Measurement) => {
+    setSession((prev) => {
+      const curLow = prev.domeLowPointMl ?? prev.actualEndingVolumeMl ?? prev.startingVolumeMl;
+      const curHigh = prev.domeHighPointMl ?? curLow;
+      const nextLow = Math.max(prev.startingVolumeMl, Math.round(typeof next === 'function' ? next(curLow) : next));
+      const nextHigh = Math.max(nextLow, curHigh);
+      return {
+        ...prev,
+        isDomed: true,
+        domeLowPointMl: nextLow,
+        domeHighPointMl: nextHigh,
+        actualEndingVolumeMl: calculateDomeVolume(nextLow, nextHigh),
+      };
+    });
+  };
+
+  const setDomeHigh = (next: Measurement) => {
+    setSession((prev) => {
+      const curLow = prev.domeLowPointMl ?? prev.actualEndingVolumeMl ?? prev.startingVolumeMl;
+      const curHigh = prev.domeHighPointMl ?? curLow;
+      const nextHigh = Math.max(curLow, Math.round(typeof next === 'function' ? next(curHigh) : next));
+      return {
+        ...prev,
+        isDomed: true,
+        domeLowPointMl: curLow,
+        domeHighPointMl: nextHigh,
+        actualEndingVolumeMl: calculateDomeVolume(curLow, nextHigh),
+      };
+    });
+  };
+
+  const startBulkClock = () => {
+    const stamped = clockMinutesAgo(mixOffsetMin);
+    setSession((prev) => ({
+      ...prev,
+      date: new Date(Date.now() - mixOffsetMin * 60_000).toISOString().split('T')[0],
+      mixTime: stamped,
+    }));
+    runtime.startTimer(Math.max(1, 30 - mixOffsetMin), 'Next stretch & fold');
+    runtime.nextStep();
+  };
+
+  const nudgeMixTime = (deltaMinutes: number) => {
+    setSession((prev) => ({
+      ...prev,
+      mixTime: shiftClockTime(prev.mixTime, deltaMinutes),
+    }));
   };
 
   const logFoldRound = () => {
@@ -149,7 +270,12 @@ export function NowScreen({
   };
 
   const saveBake = () => {
-    const completed: BakeSession = { ...session, status: 'completed' };
+    const delta = getCalibrationDelta(session.crumbOutcome);
+    const completed: BakeSession = {
+      ...session,
+      calibrationAdjustmentPercent: delta,
+      status: 'completed',
+    };
     setSession(completed);
     onSaveToLog(completed);
   };
@@ -175,21 +301,38 @@ export function NowScreen({
     );
   }
 
+  const counterHours = session.counterProofHours ?? 2.5;
+  const lidOnMin = session.lidOnMinutes || 20;
+  const lidOffMin = session.lidOffMinutes || 20;
+
+  const stepTitle =
+    step === 6 ? (isCounterProof ? 'Counter final proof' : 'Cold retard') : BAKE_STEPS[step - 1].title;
+  const stepHint =
+    step === 6
+      ? isCounterProof
+        ? 'Proof shaped dough on the counter until a gentle poke springs back slowly halfway.'
+        : 'Shaped dough finishes fermenting slowly in the fridge at 37-39°F (3-4°C).'
+      : BAKE_STEPS[step - 1].hint;
+
   const nextEvent =
     step === 1
-      ? `Mark starting line at ${startVolumeMl} mL`
+      ? session.mixTime
+        ? `Bulk clock running from ${session.mixTime}`
+        : 'Weigh ingredients and mix in starter'
       : step === 2
         ? `Fold round ${session.handlingRounds.length + 1}, every 30 min`
         : step === 3
-          ? 'Probe the center dough temperature'
+          ? 'Move to vessel, probe center, and mark tape'
           : step === 4
             ? `Watch rise toward ${cutoffMl} mL`
             : step === 5
               ? 'Preshape, then rest 25-30 min on bench'
               : step === 6
-                ? `Cold retard for ${session.coldRetardHours || 14} hours`
+                ? isCounterProof
+                  ? `Proof on counter for ~${counterHours} hours`
+                  : `Cold retard for ${session.coldRetardHours || 14} hours`
                 : step === 7
-                  ? `Bake at ${showTemp(session.bakeTempF || 450)}`
+                  ? `Preheat ${showTemp(session.preheatTempF || 500)}, bake at ${showTemp(session.bakeTempF || 450)}`
                   : step === 8
                     ? 'Slice the cooled loaf and read the crumb'
                     : 'Save the bake to your log';
@@ -199,11 +342,10 @@ export function NowScreen({
     return elapsedMs === null ? null : formatElapsed(elapsedMs);
   })();
 
-  const lidOnMin = session.lidOnMinutes || 20;
-  const lidOffMin = session.lidOffMinutes || 20;
-
   const startSelectedBakeTimer = () => {
-    if (bakePreset === 'lid-on') {
+    if (bakePreset === 'preheat') {
+      runtime.startTimer(45, 'Preheat Dutch oven');
+    } else if (bakePreset === 'lid-on') {
       runtime.startTimer(lidOnMin, 'Bake: lid on (steam)');
     } else if (bakePreset === 'lid-off') {
       runtime.startTimer(lidOffMin, 'Bake: lid off (crust)');
@@ -212,6 +354,26 @@ export function NowScreen({
     }
   };
 
+  // Count persisted readiness signs (auto-counting c9 when cutoff reached)
+  const storedCriteria = session.checkedBulkCriteria ?? [];
+  const volumeSynced = measuredMl >= cutoffMl && cutoffMl > startVolumeMl;
+  const readyCount = new Set(volumeSynced ? [...storedCriteria, 'c9'] : storedCriteria).size;
+  const isWarmDough = session.endingDoughTemp >= 76;
+
+  const calibrationDelta = getCalibrationDelta(session.crumbOutcome);
+  const nextCalibratedRise = getCalibratedTargetRise(session.targetRisePercent, session.crumbOutcome);
+
+  const mixSheetRows: [string, string][] = [
+    [session.flour1Name || 'Bread flour', `${session.flour1Weight} g`],
+    ...(session.flour2Weight > 0 ? ([[session.flour2Name || 'Whole wheat', `${session.flour2Weight} g`]] as [string, string][]) : []),
+    [
+      session.waterTempF ? `Water (${showTemp(session.waterTempF)})` : 'Water',
+      `${session.waterWeight} g`,
+    ],
+    [`Starter (${session.starterHydration}%)`, `${session.starterWeight} g`],
+    ['Salt', `${session.saltWeight} g`],
+  ];
+
   return (
     <div className="max-w-lg mx-auto space-y-4">
       {/* Step header */}
@@ -219,11 +381,11 @@ export function NowScreen({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-[-0.03em] leading-tight text-[var(--ink-primary)]">
-              {BAKE_STEPS[step - 1].title}
+              {stepTitle}
             </h1>
             <p className="text-[13px] text-[var(--ink-muted)] tabular-nums mt-0.5">
               Step {step} of {TOTAL_STEPS}
-              {elapsedLabel ? ` · ${elapsedLabel} since mix` : ''}
+              {elapsedLabel ? ` · ${elapsedLabel} since mix` : ' · bulk clock not started'}
             </p>
           </div>
 
@@ -232,9 +394,9 @@ export function NowScreen({
               <button
                 type="button"
                 onClick={onOpenCheck}
-                className="text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors duration-150 cursor-pointer py-1"
+                className="text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors duration-150 cursor-pointer py-1 tabular-nums"
               >
-                Ready?
+                Ready? ({readyCount}/{BULK_O_MATIC_CRITERIA.length})
               </button>
             )}
             <button
@@ -332,33 +494,63 @@ export function NowScreen({
       <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] p-5 space-y-4">
         {step === 1 && (
           <>
-            <ReadoutRow
-              value={`${startVolumeMl}`}
-              unit="mL"
-              caption={`${session.totalFlourWeight} g flour is roughly ${Math.round(session.totalFlourWeight * 1.5)} mL`}
-              onDecrease={() => setStartingVolume((current) => current - VOLUME_STEP_ML)}
-              onIncrease={() => setStartingVolume((current) => current + VOLUME_STEP_ML)}
-            />
-            <Slider
-              className="py-0"
-              min={250}
-              max={Math.max(1500, Math.round((startVolumeMl * 1.3) / 25) * 25)}
-              step={VOLUME_STEP_ML}
-              value={startVolumeMl}
-              onValueChange={setStartingVolume}
-              aria-label="Marked starting volume in millilitres"
-            />
-            <Button
-              type="button"
-              size="lg"
-              className="w-full h-14"
-              onClick={() => {
-                runtime.startTimer(30, 'Next stretch & fold');
-                runtime.nextStep();
-              }}
-            >
-              Bulk started, begin folds
-            </Button>
+            {/* Mix sheet: scaled ingredients + water temp right at the scale */}
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between">
+                <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">Mix sheet</h3>
+                <span className="text-[13px] text-[var(--ink-muted)] tabular-nums">
+                  {session.calculatedHydration}% hydration
+                </span>
+              </div>
+              <div className="divide-y divide-[var(--border-hairline)] rounded-xl bg-[var(--surface-subtle)] px-4">
+                {mixSheetRows.map(([label, amount]) => (
+                  <div key={label} className="flex items-center justify-between py-2 text-[15px]">
+                    <span className="text-[var(--ink-secondary)]">{label}</span>
+                    <span className="font-semibold tabular-nums text-[var(--ink-primary)]">{amount}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {!session.mixTime ? (
+              <div className="space-y-3 pt-2 border-t border-[var(--border-hairline)]">
+                <div className="text-[13px] text-[var(--ink-muted)]">When did starter hit the flour?</div>
+                <SegmentedControl<number>
+                  ariaLabel="When starter was mixed in"
+                  size="sm"
+                  options={[
+                    { value: 0, label: 'Now' },
+                    { value: 15, label: '15m ago' },
+                    { value: 30, label: '30m ago' },
+                    { value: 45, label: '45m ago' },
+                  ]}
+                  value={mixOffsetMin}
+                  onChange={setMixOffsetMin}
+                />
+                <Button type="button" size="lg" className="w-full h-14" onClick={startBulkClock}>
+                  {mixOffsetMin === 0 ? 'Starter mixed, start bulk clock' : `Start clock (${mixOffsetMin}m ago)`}
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3 pt-2 border-t border-[var(--border-hairline)]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[15px] text-[var(--ink-secondary)] tabular-nums">
+                    Bulk started at <strong className="text-[var(--ink-primary)]">{session.mixTime}</strong>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button type="button" variant="outline" size="sm" onClick={() => nudgeMixTime(-15)}>
+                      -15m
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => nudgeMixTime(15)}>
+                      +15m
+                    </Button>
+                  </div>
+                </div>
+                <Button type="button" size="lg" className="w-full h-14" onClick={runtime.nextStep}>
+                  Continue to folds
+                </Button>
+              </div>
+            )}
           </>
         )}
 
@@ -376,7 +568,11 @@ export function NowScreen({
             <ReadoutRow
               value={`${tempUnit === 'F' ? session.endingDoughTemp : fahrenheitToCelsius(session.endingDoughTemp)}`}
               unit={`°${tempUnit}`}
-              caption={`Target rise +${session.targetRisePercent}%, cutoff ${cutoffMl} mL`}
+              caption={
+                isCounterProof
+                  ? `Counter proof target +${session.targetRisePercent}%, cutoff ${cutoffMl} mL`
+                  : `Target rise +${session.targetRisePercent}%, cutoff ${cutoffMl} mL`
+              }
               onDecrease={() => applyDoughTemp((current) => current - 1)}
               onIncrease={() => applyDoughTemp((current) => current + 1)}
             />
@@ -391,22 +587,41 @@ export function NowScreen({
 
         {step === 3 && (
           <>
-            <ReadoutRow
-              value={`${tempUnit === 'F' ? session.endingDoughTemp : fahrenheitToCelsius(session.endingDoughTemp)}`}
-              unit={`°${tempUnit}`}
-              caption={`Two-factor table: +${session.targetRisePercent}% rise at this temperature`}
-              onDecrease={() => applyDoughTemp((current) => current - 1)}
-              onIncrease={() => applyDoughTemp((current) => current + 1)}
-            />
-            <Slider
-              className="py-0"
-              min={TEMP_MIN_F}
-              max={TEMP_MAX_F}
-              step={1}
-              value={Math.round(session.endingDoughTemp)}
-              onValueChange={applyDoughTemp}
-              aria-label="Dough center temperature in Fahrenheit"
-            />
+            <div className="space-y-3">
+              <div className="text-[13px] font-medium text-[var(--ink-muted)]">Starting volume in straight-sided vessel</div>
+              <ReadoutRow
+                value={`${startVolumeMl}`}
+                unit="mL"
+                caption={`${session.totalFlourWeight} g flour is roughly ${Math.round(session.totalFlourWeight * 1.5)} mL`}
+                onDecrease={() => setStartingVolume((current) => current - VOLUME_STEP_ML)}
+                onIncrease={() => setStartingVolume((current) => current + VOLUME_STEP_ML)}
+              />
+            </div>
+
+            <div className="space-y-3 pt-4 border-t border-[var(--border-hairline)]">
+              <div className="text-[13px] font-medium text-[var(--ink-muted)]">Post-fold center dough temperature</div>
+              <ReadoutRow
+                value={`${tempUnit === 'F' ? session.endingDoughTemp : fahrenheitToCelsius(session.endingDoughTemp)}`}
+                unit={`°${tempUnit}`}
+                caption={
+                  isCounterProof
+                    ? `Counter proof: +${session.targetRisePercent}% target rise`
+                    : `Two-factor table: +${session.targetRisePercent}% rise at this temperature`
+                }
+                onDecrease={() => applyDoughTemp((current) => current - 1)}
+                onIncrease={() => applyDoughTemp((current) => current + 1)}
+              />
+              <Slider
+                className="py-0"
+                min={TEMP_MIN_F}
+                max={TEMP_MAX_F}
+                step={1}
+                value={Math.round(session.endingDoughTemp)}
+                onValueChange={applyDoughTemp}
+                aria-label="Dough center temperature in Fahrenheit"
+              />
+            </div>
+
             <div className="grid grid-cols-2 divide-x divide-[var(--border-hairline)] py-3 rounded-xl bg-[var(--surface-subtle)] text-center tabular-nums">
               <div>
                 <div className="text-[13px] text-[var(--ink-muted)]">Target rise</div>
@@ -417,30 +632,104 @@ export function NowScreen({
                 <div className="text-[20px] font-display font-bold text-[var(--ink-primary)]">{cutoffMl} mL</div>
               </div>
             </div>
-            <p className="text-[13px] text-[var(--ink-secondary)]">
-              Mark the container at {cutoffMl} mL with tape before the dough rises past it.
-            </p>
+
+            <Button type="button" size="lg" className="w-full h-14" onClick={runtime.nextStep}>
+              Mark tape at {cutoffMl} mL and watch rise
+            </Button>
           </>
         )}
 
         {step === 4 && (
           <>
-            <ReadoutRow
-              value={`${measuredMl}`}
-              unit="mL"
-              caption={`+${risePercent}% rise · target +${session.targetRisePercent}%`}
-              onDecrease={() => setMeasuredVolume((current) => current - VOLUME_STEP_ML)}
-              onIncrease={() => setMeasuredVolume((current) => current + VOLUME_STEP_ML)}
+            {/* Live dough temp check: re-probing mid-bulk updates cutoff immediately */}
+            <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--border-hairline)]">
+              <div>
+                <div className="text-[15px] font-semibold text-[var(--ink-primary)]">Current dough temp</div>
+                <div className="text-[13px] text-[var(--ink-muted)]">
+                  {isCounterProof ? 'Counter proof target stays fixed' : 'Updates target rise if temp shifts'}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  onClick={() => applyDoughTemp((current) => current - 1)}
+                  aria-label="Decrease current dough temperature"
+                >
+                  <Minus className="w-4 h-4" />
+                </Button>
+                <span className="font-semibold tabular-nums text-[20px] min-w-[3.75rem] text-center text-[var(--ink-primary)]">
+                  {showTemp(session.endingDoughTemp)}
+                </span>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  onClick={() => applyDoughTemp((current) => current + 1)}
+                  aria-label="Increase current dough temperature"
+                >
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+
+            {/* Flat vs Domed (TSJ midpoint correction) */}
+            <SegmentedControl<MeasureMode>
+              ariaLabel="Surface measurement mode"
+              size="sm"
+              options={[
+                { value: 'flat', label: 'Flat reading' },
+                { value: 'domed', label: 'Domed (wall & crown)' },
+              ]}
+              value={measureMode}
+              onChange={setMeasureMode}
             />
-            <Slider
-              className="py-0"
-              min={startVolumeMl}
-              max={Math.max(Math.round((cutoffMl * 1.15) / 25) * 25, startVolumeMl + VOLUME_STEP_ML)}
-              step={VOLUME_STEP_ML}
-              value={measuredMl}
-              onValueChange={setMeasuredVolume}
-              aria-label="Measured dough volume in millilitres"
-            />
+
+            {measureMode === 'flat' ? (
+              <>
+                <ReadoutRow
+                  value={`${measuredMl}`}
+                  unit="mL"
+                  caption={`+${risePercent}% rise · target +${session.targetRisePercent}%`}
+                  onDecrease={() => setMeasuredVolume((current) => current - VOLUME_STEP_ML)}
+                  onIncrease={() => setMeasuredVolume((current) => current + VOLUME_STEP_ML)}
+                />
+                <Slider
+                  className="py-0"
+                  min={startVolumeMl}
+                  max={Math.max(Math.round((cutoffMl * 1.15) / 25) * 25, startVolumeMl + VOLUME_STEP_ML)}
+                  step={VOLUME_STEP_ML}
+                  value={measuredMl}
+                  onValueChange={setMeasuredVolume}
+                  aria-label="Measured dough volume in millilitres"
+                />
+              </>
+            ) : (
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <div className="text-[13px] font-medium text-[var(--ink-muted)] text-center">Wall low point</div>
+                  <ReadoutRow
+                    value={`${domeLowMl}`}
+                    unit="mL"
+                    caption="Where dough touches container wall"
+                    onDecrease={() => setDomeLow((c) => c - VOLUME_STEP_ML)}
+                    onIncrease={() => setDomeLow((c) => c + VOLUME_STEP_ML)}
+                  />
+                </div>
+                <div className="space-y-1 pt-2 border-t border-[var(--border-hairline)]">
+                  <div className="text-[13px] font-medium text-[var(--ink-muted)] text-center">Center crown apex</div>
+                  <ReadoutRow
+                    value={`${domeHighMl}`}
+                    unit="mL"
+                    caption={`Midpoint ${measuredMl} mL · +${risePercent}% rise`}
+                    onDecrease={() => setDomeHigh((c) => c - VOLUME_STEP_ML)}
+                    onIncrease={() => setDomeHigh((c) => c + VOLUME_STEP_ML)}
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2">
               <div className="flex justify-between text-[13px] tabular-nums text-[var(--ink-muted)]">
                 <span>{startVolumeMl} mL</span>
@@ -451,6 +740,24 @@ export function NowScreen({
               </div>
               <Progress value={cutoffProgress} className="h-2.5" />
             </div>
+
+            {onOpenCheck && (
+              <button
+                type="button"
+                onClick={onOpenCheck}
+                className="w-full p-3 rounded-xl bg-[var(--surface-subtle)] flex items-center justify-between gap-2 text-left cursor-pointer hover:opacity-90 transition-opacity duration-150"
+              >
+                <span className="text-[13px] text-[var(--ink-secondary)]">
+                  {isWarmDough
+                    ? `Warm dough (${showTemp(session.endingDoughTemp)}): confirm visual signs alongside volume`
+                    : 'Verify sensory readiness signs (Bulk-o-Matic)'}
+                </span>
+                <span className="text-[13px] font-semibold text-[var(--ink-primary)] tabular-nums shrink-0">
+                  {readyCount}/{BULK_O_MATIC_CRITERIA.length} ›
+                </span>
+              </button>
+            )}
+
             <Button type="button" size="lg" className="w-full h-14" onClick={commitTargetHit}>
               Cut off bulk at {measuredMl} mL
             </Button>
@@ -472,42 +779,70 @@ export function NowScreen({
               Start 30 min bench rest timer
             </Button>
             <Button type="button" size="lg" className="w-full h-14" onClick={runtime.nextStep}>
-              Shaped, into the fridge
+              {isCounterProof ? 'Shaped, start counter proof' : 'Shaped, into the fridge'}
             </Button>
           </>
         )}
 
-        {step === 6 && (
-          <>
-            <ReadoutRow
-              value={`${session.coldRetardHours || 14}`}
-              unit="h"
-              caption={`Fridge at ${showTemp(session.fridgeTempF || 39)}`}
-              onDecrease={() => setRetardHours((current) => current - 1)}
-              onIncrease={() => setRetardHours((current) => current + 1)}
-            />
-            <Slider
-              className="py-0"
-              min={8}
-              max={20}
-              step={1}
-              value={session.coldRetardHours || 14}
-              onValueChange={setRetardHours}
-              aria-label="Cold retard hours"
-            />
-            <Button
-              type="button"
-              size="lg"
-              className="w-full h-14"
-              onClick={() => {
-                const hours = session.coldRetardHours || 14;
-                runtime.startTimer(hours * 60, `${hours}h cold retard`);
-              }}
-            >
-              Start {session.coldRetardHours || 14} hour retard timer
-            </Button>
-          </>
-        )}
+        {step === 6 &&
+          (isCounterProof ? (
+            <>
+              <ReadoutRow
+                value={`${counterHours}`}
+                unit="h"
+                caption="Counter proof (typically 2-3 hours until poke returns slowly halfway)"
+                onDecrease={() => setCounterProofHours((current) => current - 0.5)}
+                onIncrease={() => setCounterProofHours((current) => current + 0.5)}
+              />
+              <Slider
+                className="py-0"
+                min={1}
+                max={4.5}
+                step={0.5}
+                value={counterHours}
+                onValueChange={setCounterProofHours}
+                aria-label="Counter proof hours"
+              />
+              <Button
+                type="button"
+                size="lg"
+                className="w-full h-14"
+                onClick={() => runtime.startTimer(counterHours * 60, `${counterHours}h counter proof`)}
+              >
+                Start {counterHours} hour counter proof timer
+              </Button>
+            </>
+          ) : (
+            <>
+              <ReadoutRow
+                value={`${session.coldRetardHours || 14}`}
+                unit="h"
+                caption={`Fridge at ${showTemp(session.fridgeTempF || 39)}`}
+                onDecrease={() => setRetardHours((current) => current - 1)}
+                onIncrease={() => setRetardHours((current) => current + 1)}
+              />
+              <Slider
+                className="py-0"
+                min={8}
+                max={20}
+                step={1}
+                value={session.coldRetardHours || 14}
+                onValueChange={setRetardHours}
+                aria-label="Cold retard hours"
+              />
+              <Button
+                type="button"
+                size="lg"
+                className="w-full h-14"
+                onClick={() => {
+                  const hours = session.coldRetardHours || 14;
+                  runtime.startTimer(hours * 60, `${hours}h cold retard`);
+                }}
+              >
+                Start {session.coldRetardHours || 14} hour retard timer
+              </Button>
+            </>
+          ))}
 
         {step === 7 && (
           <>
@@ -529,20 +864,24 @@ export function NowScreen({
             </div>
             <SegmentedControl<BakeTimerPreset>
               ariaLabel="Bake timer stage"
+              size="sm"
               options={[
-                { value: 'lid-on', label: `Lid on (${lidOnMin}m)` },
-                { value: 'lid-off', label: `Lid off (${lidOffMin}m)` },
-                { value: 'cooldown', label: 'Cooldown (90m)' },
+                { value: 'preheat', label: 'Preheat' },
+                { value: 'lid-on', label: `Lid on` },
+                { value: 'lid-off', label: `Lid off` },
+                { value: 'cooldown', label: 'Cool' },
               ]}
               value={bakePreset}
               onChange={setBakePreset}
             />
             <Button type="button" size="lg" className="w-full h-14" onClick={startSelectedBakeTimer}>
-              {bakePreset === 'lid-on'
-                ? `Start ${lidOnMin} min lid-on timer`
-                : bakePreset === 'lid-off'
-                  ? `Start ${lidOffMin} min lid-off timer`
-                  : 'Start 90 min cooldown timer'}
+              {bakePreset === 'preheat'
+                ? 'Start 45 min Dutch oven preheat'
+                : bakePreset === 'lid-on'
+                  ? `Start ${lidOnMin} min lid-on timer`
+                  : bakePreset === 'lid-off'
+                    ? `Start ${lidOffMin} min lid-off timer`
+                    : 'Start 90 min cooldown timer'}
             </Button>
           </>
         )}
@@ -558,15 +897,15 @@ export function NowScreen({
                   onClick={() =>
                     setSession((prev) => ({
                       ...prev,
-                      crumbOutcome: diagnosis.status as BakeSession['crumbOutcome'],
+                      crumbOutcome: diagnosis.status as CrumbOutcome,
                     }))
                   }
                   className={cn(
-                    'w-full px-5 py-4 text-left touch-manipulation flex items-center justify-between gap-3 cursor-pointer transition-[background-color] duration-150 first:rounded-t-2xl last:rounded-b-2xl',
+                    'w-full px-5 py-3.5 text-left touch-manipulation flex items-center justify-between gap-3 cursor-pointer transition-[background-color] duration-150 first:rounded-t-2xl last:rounded-b-2xl',
                     isSelected ? 'bg-[var(--surface-subtle)]' : 'hover:bg-[var(--surface-subtle)]/50'
                   )}
                 >
-                  <span className="min-w-0 space-y-1">
+                  <span className="min-w-0 space-y-0.5">
                     <span className="block font-semibold text-[15px] text-[var(--ink-primary)]">{diagnosis.label}</span>
                     <span className="block text-[13px] text-[var(--ink-muted)] leading-snug">{diagnosis.remedy}</span>
                   </span>
@@ -583,14 +922,13 @@ export function NowScreen({
               <div className="text-[13px] text-[var(--ink-muted)]">Next bake target</div>
               <div className="font-display text-[24px] font-bold tabular-nums text-[var(--ink-primary)]">
                 +{session.targetRisePercent}%
-                {session.crumbOutcome === 'underproofed' && ` → +${session.targetRisePercent + 10}%`}
-                {session.crumbOutcome === 'overproofed' && ` → +${Math.max(20, session.targetRisePercent - 10)}%`}
+                {calibrationDelta !== 0 && ` → +${nextCalibratedRise}%`}
               </div>
               <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">
                 {session.crumbOutcome === 'perfect'
-                  ? 'Locked in. Repeat these same conditions next time.'
+                  ? 'Locked in. Plan will reuse this target at the same dough temperature.'
                   : session.crumbOutcome
-                    ? `Keep everything else identical and move the target ${session.crumbOutcome === 'underproofed' ? 'up' : 'down'} 10%.`
+                    ? `Keep everything else identical and move target ${calibrationDelta > 0 ? 'up' : 'down'} ${Math.abs(calibrationDelta)}%. Plan will apply this automatically next time.`
                     : 'Pick a crumb outcome in step 8 for calibration guidance.'}
               </p>
             </div>
@@ -602,7 +940,7 @@ export function NowScreen({
         )}
       </section>
 
-      <p className="text-[13px] text-[var(--ink-muted)] px-1">{BAKE_STEPS[step - 1].hint}</p>
+      <p className="text-[13px] text-[var(--ink-muted)] px-1">{stepHint}</p>
 
       {/* Step navigation */}
       <div className="flex gap-2">
@@ -633,6 +971,42 @@ export function NowScreen({
           {session.handlingRounds.length} fold round{session.handlingRounds.length === 1 ? '' : 's'} logged · last at{' '}
           {session.handlingRounds[session.handlingRounds.length - 1].time}
         </p>
+      )}
+
+      {/* Quiet two-tap discard action for accidental bakes */}
+      {onAbandonBake && (
+        <div className="pt-2 text-center">
+          {!confirmDiscard ? (
+            <button
+              type="button"
+              onClick={() => setConfirmDiscard(true)}
+              className="text-[13px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors duration-150 cursor-pointer py-1"
+            >
+              Discard bake
+            </button>
+          ) : (
+            <div className="inline-flex items-center gap-3 px-4 py-2 rounded-xl bg-[var(--surface-subtle)] text-[13px]">
+              <span className="text-[var(--ink-secondary)]">Discard without saving?</span>
+              <button
+                type="button"
+                onClick={() => setConfirmDiscard(false)}
+                className="font-semibold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDiscard(false);
+                  onAbandonBake();
+                }}
+                className="font-semibold text-[var(--ink-primary)] underline underline-offset-4 cursor-pointer"
+              >
+                Discard
+              </button>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

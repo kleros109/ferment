@@ -7,6 +7,8 @@ import {
   getGuideForTemperature,
   calculateStartingVolumeFromFlour,
   calculateTargetVolume,
+  calculateDDTWaterTemp,
+  calibrateTargetRiseForTemp,
 } from '../utils/fermentCalculations';
 import {
   BREAD_CODE_PROTEIN_TARGETS,
@@ -40,6 +42,7 @@ interface CalculatorTabProps {
   extraResult?: (doughTempF: number) => ReactNode;
   onStartBakeWithValues?: (data: {
     doughTempF: number;
+    waterTempF?: number;
     flourGrams: number;
     startingVolumeMl: number;
     targetRisePercent: number;
@@ -134,6 +137,17 @@ function Stat({ label, value, sub, primary }: { label: ReactNode; value: ReactNo
   );
 }
 
+function readStoredRoomTempF(): number {
+  try {
+    const raw = localStorage.getItem('ferment_room_temp_f');
+    const parsed = raw ? Number(JSON.parse(raw)) : NaN;
+    if (Number.isFinite(parsed) && parsed >= 50 && parsed <= 95) return parsed;
+  } catch {
+    // fallback
+  }
+  return 70;
+}
+
 export function CalculatorTab({
   tempUnit,
   initialDoughTempF,
@@ -170,6 +184,7 @@ export function CalculatorTab({
   const [proteinBand, setProteinBand] = usePersistentState<ProteinBandId>('ferment_protein_band', 'p12');
   const [speedMode, setSpeedMode] = usePersistentState<SpeedMode>('ferment_speed_mode', 'auto');
   const [manualSpeed, setManualSpeed] = usePersistentState<number>('ferment_manual_speed', 1);
+  const [useCalibratedRise, setUseCalibratedRise] = useState<boolean>(true);
   const [starterHydrationPct, setStarterHydrationPct] = usePersistentState<number>(
     'ferment_starter_hydration_pct',
     BASE_RECIPE.starterHydrationPct
@@ -179,11 +194,17 @@ export function CalculatorTab({
 
   const guide = useMemo(() => getGuideForTemperature(doughTempF), [doughTempF]);
   const calibration = useMemo(() => calibrateSpeedFactor(logs), [logs]);
+  const riseCalibration = useMemo(
+    () => (proofMode === 'fridge' ? calibrateTargetRiseForTemp(logs, doughTempF) : null),
+    [logs, doughTempF, proofMode]
+  );
   const speedFactor = speedMode === 'auto' ? calibration.factor : manualSpeed;
 
   const targetRise =
     proofMode === 'fridge'
-      ? guide.targetRise
+      ? riseCalibration && useCalibratedRise
+        ? riseCalibration.targetRise
+        : guide.targetRise
       : BREAD_CODE_PROTEIN_TARGETS.find((b) => b.id === proteinBand)?.targetRise ?? 50;
 
   const suggestion = useMemo(
@@ -242,6 +263,31 @@ export function CalculatorTab({
     [`Starter (${starterHydrationPct}%)`, recipe.starterG],
     ['Salt', recipe.saltG],
   ];
+
+  const handleStartBake = () => {
+    if (!onStartBakeWithValues) return;
+    const roomF = readStoredRoomTempF();
+    const waterCalc = calculateDDTWaterTemp({
+      desiredDoughTemp: doughTempF,
+      airTemp: roomF,
+      flourTemp: roomF,
+      frictionFactor: 0,
+      unit: 'F',
+    });
+    onStartBakeWithValues({
+      doughTempF,
+      waterTempF: Math.round(waterCalc.waterTempF),
+      flourGrams: Math.round(recipe.addedFlourG),
+      startingVolumeMl,
+      targetRisePercent: targetRise,
+      targetVolumeMl: target.rounded,
+      starterPct: usedStarterPct,
+      proofMode,
+      recipe,
+      hydrationPct: Math.round(recipe.trueHydrationPct),
+      starterHydrationPct,
+    });
+  };
 
   return (
     <div className="space-y-6">
@@ -345,8 +391,8 @@ export function CalculatorTab({
                 label="Final proof"
                 tip={
                   proofMode === 'fridge'
-                    ? "Fridge: target rise comes from Tom Cucuzza's temperature table."
-                    : 'Counter: uses the Bread Code target by flour protein. Proof about 2-3 hours.'
+                    ? "Fridge: target rise comes from Tom Cucuzza's temperature table (and adapts to your logged crumb results)."
+                    : 'Counter: uses the Bread Code target by flour protein. Proof about 2-3 hours on the counter.'
                 }
               >
                 <span />
@@ -408,6 +454,23 @@ export function CalculatorTab({
                 <Stat label="Stop at" value={`${target.rounded}`} sub={`mL, +${targetRise}%`} />
               </div>
 
+              {riseCalibration && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--surface-subtle)] text-[13px]">
+                  <span className="text-[var(--ink-secondary)]">
+                    {useCalibratedRise
+                      ? `Calibrated from your ${riseCalibration.basedOnDate} bake (+${riseCalibration.targetRise}% vs. +${guide.targetRise}% table)`
+                      : `Using TSJ table (+${guide.targetRise}%) instead of your calibrated +${riseCalibration.targetRise}%`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setUseCalibratedRise(!useCalibratedRise)}
+                    className="font-semibold text-[var(--ink-primary)] underline-offset-4 hover:underline cursor-pointer shrink-0"
+                  >
+                    {useCalibratedRise ? 'Use table' : 'Use calibrated'}
+                  </button>
+                </div>
+              )}
+
               {offTable && (
                 <p className="text-[13px] font-semibold text-[var(--ink-primary)] bg-[var(--surface-subtle)] rounded-xl p-3">
                   {offTable}
@@ -452,25 +515,7 @@ export function CalculatorTab({
               </div>
 
               {onStartBakeWithValues && (
-                <Button
-                  type="button"
-                  size="lg"
-                  onClick={() =>
-                    onStartBakeWithValues({
-                      doughTempF,
-                      flourGrams: Math.round(recipe.addedFlourG),
-                      startingVolumeMl,
-                      targetRisePercent: targetRise,
-                      targetVolumeMl: target.rounded,
-                      starterPct: usedStarterPct,
-                      proofMode,
-                      recipe,
-                      hydrationPct: Math.round(recipe.trueHydrationPct),
-                      starterHydrationPct,
-                    })
-                  }
-                  className="w-full"
-                >
+                <Button type="button" size="lg" onClick={handleStartBake} className="w-full">
                   <Play className="w-4 h-4 fill-current" /> Start bake
                 </Button>
               )}

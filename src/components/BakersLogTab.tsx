@@ -12,7 +12,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { BakeSession, TempUnit } from '../types';
-import { fahrenheitToCelsius } from '../utils/fermentCalculations';
+import { fahrenheitToCelsius, getCalibratedTargetRise } from '../utils/fermentCalculations';
 import { calibrateSpeedFactor } from '../utils/bulkTimeEstimator';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
@@ -30,9 +30,11 @@ interface BakersLogTabProps {
 }
 
 const OUTCOME_LABEL: Record<string, string> = {
+  severely_underproofed: 'Significantly underproofed',
+  underproofed: 'Slightly underproofed',
   perfect: 'Nicely proofed',
-  underproofed: 'Underproofed',
-  overproofed: 'Overproofed',
+  overproofed: 'Slightly overproofed',
+  severely_overproofed: 'Significantly overproofed',
 };
 
 export function BakersLogTab({
@@ -401,7 +403,7 @@ interface CalibrationInsightsProps {
 function CalibrationInsights({ logs, tempUnit }: CalibrationInsightsProps) {
   if (logs.length === 0) return null;
 
-  const byTempF = new Map<number, { target: number; outcome?: string }>();
+  const byTempF = new Map<number, { target: number; outcome?: BakeSession['crumbOutcome'] }>();
   for (const s of [...logs].sort((a, b) => (a.date < b.date ? -1 : 1))) {
     byTempF.set(Math.round(s.endingDoughTemp), { target: s.targetRisePercent, outcome: s.crumbOutcome });
   }
@@ -413,19 +415,14 @@ function CalibrationInsights({ logs, tempUnit }: CalibrationInsightsProps) {
       <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
         Next time{' '}
         <InfoTip label="About these suggestions">
-          From your latest bake at each dough temperature: underproofed aims 10% higher, overproofed aims 10% lower, and
-          nicely proofed keeps the same target. Starter speed compares your bulk times with Tom Cucuzza's timetables (below
-          1× is faster); the Plan screen applies it automatically.
+          From your latest bake at each dough temperature: slightly under/overproofed adjusts by 10%, significantly
+          under/overproofed adjusts by 15%, and nicely proofed locks in the same target. Plan applies your logged
+          calibration automatically.
         </InfoTip>
       </h2>
       <ul className="divide-y divide-[var(--border-hairline)] text-[15px] tabular-nums">
         {rows.map(([tempF, r]) => {
-          const next =
-            r.outcome === 'underproofed'
-              ? r.target + 10
-              : r.outcome === 'overproofed'
-                ? Math.max(20, r.target - 10)
-                : r.target;
+          const next = getCalibratedTargetRise(r.target, r.outcome);
           return (
             <li key={tempF} className="py-2.5 flex justify-between">
               <span className="text-[var(--ink-secondary)]">
