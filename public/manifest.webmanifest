@@ -1,11 +1,11 @@
 {
-  "name": "Ferment – Sourdough Bulk Fermentation Guide",
+  "name": "Ferment: Sourdough Bulk Fermentation Guide",
   "short_name": "Ferment",
-  "description": "Calculate target rise, DDT water temperature, monitor dough temperature, and track bakes with The Sourdough Journey method.",
+  "description": "Calculate target rise, water temperature, monitor dough temperature, and track bakes with The Sourdough Journey method.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1c1917",
-  "theme_color": "#1c1917",
+  "background_color": "#0c0c0b",
+  "theme_color": "#0c0c0b",
   "orientation": "portrait",
   "icons": [
     {

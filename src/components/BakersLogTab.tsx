@@ -9,14 +9,13 @@ import {
   Trash2,
   Copy,
   Check,
-  AlertCircle
+  AlertCircle,
 } from 'lucide-react';
 import { BakeSession, TempUnit } from '../types';
 import { fahrenheitToCelsius } from '../utils/fermentCalculations';
 import { calibrateSpeedFactor } from '../utils/bulkTimeEstimator';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from './ui/card';
+import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
-import { Badge } from './ui/badge';
 import { Alert, AlertDescription } from './ui/alert';
 import { InfoTip } from './ui/info-tip';
 
@@ -29,6 +28,12 @@ interface BakersLogTabProps {
   onExportLogs: () => void;
   onImportLogs: (sessions: BakeSession[]) => void;
 }
+
+const OUTCOME_LABEL: Record<string, string> = {
+  perfect: 'Nicely proofed',
+  underproofed: 'Underproofed',
+  overproofed: 'Overproofed',
+};
 
 export function BakersLogTab({
   logs,
@@ -64,7 +69,10 @@ export function BakersLogTab({
         }
         const valid = sessions.filter(
           (s): s is BakeSession =>
-            !!s && typeof s === 'object' && typeof (s as BakeSession).id === 'string' && typeof (s as BakeSession).date === 'string'
+            !!s &&
+            typeof s === 'object' &&
+            typeof (s as BakeSession).id === 'string' &&
+            typeof (s as BakeSession).date === 'string'
         );
         if (valid.length === 0) {
           setImportError('No valid bake sessions found in file.');
@@ -119,212 +127,213 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12">
-      {/* Sleek Log Header */}
-      <div className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 rounded-2xl p-4 sm:p-5 border border-stone-200/90 dark:border-stone-800 shadow-sm space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h1 className="font-serif text-xl sm:text-2xl font-bold text-stone-900 dark:text-white">
-              Baking Log ({logs.length})
-            </h1>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onExportLogs}
-              className="gap-1.5 text-xs font-semibold h-8"
-              title="Download all bakes as JSON backup"
-            >
-              <Download className="w-3.5 h-3.5 text-amber-500" />
-              Backup
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => fileInputRef.current?.click()}
-              className="gap-1.5 text-xs font-semibold h-8"
-              title="Restore bakes from a JSON backup"
-            >
-              <Upload className="w-3.5 h-3.5 text-amber-500" />
-              Restore
-            </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={handleImportFile}
-              className="hidden"
-            />
-          </div>
+    <div className="space-y-6">
+      {/* Direct page heading + utility actions */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-[28px] sm:text-[34px] font-bold tracking-[-0.03em] leading-tight text-[var(--ink-primary)]">
+            Baking log
+          </h1>
+          <p className="text-[15px] text-[var(--ink-muted)] mt-1 tabular-nums">
+            {logs.length} recorded {logs.length === 1 ? 'bake' : 'bakes'}
+          </p>
         </div>
 
-        {importError && (
-          <Alert variant="destructive" className="py-2">
-            <AlertCircle className="w-4 h-4" />
-            <AlertDescription>{importError}</AlertDescription>
-          </Alert>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onExportLogs}
+            className="gap-1.5"
+            title="Download all bakes as JSON backup"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Backup
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => fileInputRef.current?.click()}
+            className="gap-1.5"
+            title="Restore bakes from a JSON backup"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            Restore
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleImportFile}
+            className="hidden"
+          />
+        </div>
       </div>
 
-      {/* Calibration Insights */}
+      {importError && (
+        <Alert variant="destructive">
+          <AlertCircle className="w-4 h-4" />
+          <AlertDescription>{importError}</AlertDescription>
+        </Alert>
+      )}
+
+      {/* Calibration insights */}
       <CalibrationInsights logs={completedLogs} tempUnit={tempUnit} />
 
-      {/* Logs List */}
+      {/* Logs list */}
       <div className="space-y-4">
         {logs.length === 0 ? (
-          <Card className="p-12 text-center border-stone-200 dark:border-stone-800 shadow-sm space-y-3">
-            <ScrollText className="w-12 h-12 text-stone-300 dark:text-stone-600 mx-auto" />
-            <CardTitle className="font-bold text-stone-800 dark:text-stone-200 text-base">No Bakes Recorded Yet</CardTitle>
-            <CardDescription className="text-xs text-stone-500 dark:text-stone-400 max-w-sm mx-auto">
-              Complete your first bake in the Active Bake tab or duplicate Tom Cucuzza's sample worksheet to explore.
-            </CardDescription>
+          <Card className="p-10 text-center space-y-3">
+            <ScrollText className="w-10 h-10 text-[var(--ink-muted)] mx-auto" />
+            <h2 className="font-display text-[20px] font-bold text-[var(--ink-primary)]">No bakes recorded yet</h2>
+            <p className="text-[15px] text-[var(--ink-muted)] max-w-[44ch] mx-auto">
+              Complete a bake on the Bake screen and save it here to track your fermentation targets over time.
+            </p>
           </Card>
         ) : (
-          logs.map((session, idx) => {
+          logs.map((session) => {
             const isExpanded = expandedId === session.id;
-            const badgeVariant =
-              session.crumbOutcome === 'perfect'
-                ? 'emerald'
-                : session.crumbOutcome === 'underproofed'
-                ? 'amber'
-                : 'destructive';
+            const outcomeLabel = session.crumbOutcome ? OUTCOME_LABEL[session.crumbOutcome] ?? session.crumbOutcome : null;
 
             return (
-              <Card
-                key={session.id}
-                className="border-stone-200 dark:border-stone-800 shadow-sm overflow-hidden transition-all"
-              >
-                {/* Collapsed Header */}
+              <Card key={session.id} className="overflow-hidden">
+                {/* Summary row */}
                 <div
                   onClick={() => toggleExpand(session.id)}
-                  className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:bg-stone-50/70 dark:hover:bg-stone-800/50 transition-colors"
+                  className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer hover:bg-[var(--surface-subtle)]/50 transition-colors duration-150"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-amber-100/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-center justify-center font-bold text-sm">
-                      #{logs.length - idx}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-bold text-stone-900 dark:text-white text-base">{session.title}</h3>
-                        {session.crumbOutcome && (
-                          <Badge variant={badgeVariant} className="text-[10px] uppercase font-mono">
-                            {session.crumbOutcome}
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-3 text-xs text-stone-500 dark:text-stone-400 font-mono mt-0.5">
-                        <span>{session.date}</span>
-                        <span>•</span>
-                        <span>
-                          {tempUnit === 'F' ? `${session.endingDoughTemp}°F` : `${fahrenheitToCelsius(session.endingDoughTemp)}°C`}
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <h2 className="font-display font-bold text-[20px] tracking-[-0.02em] text-[var(--ink-primary)]">
+                        {session.title}
+                      </h2>
+                      {outcomeLabel && (
+                        <span className="text-[13px] font-semibold text-[var(--ink-secondary)]">
+                          {outcomeLabel}
                         </span>
-                        <span>•</span>
-                        <span>Target: +{session.targetRisePercent}% ({session.targetVolumeMl} mL)</span>
-                      </div>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-[var(--ink-muted)] tabular-nums">
+                      <span>{session.date}</span>
+                      <span>·</span>
+                      <span>
+                        {tempUnit === 'F' ? `${session.endingDoughTemp}°F` : `${fahrenheitToCelsius(session.endingDoughTemp)}°C`}
+                      </span>
+                      <span>·</span>
+                      <span>
+                        Target +{session.targetRisePercent}% ({session.targetVolumeMl} mL)
+                      </span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start sm:self-auto mt-2 sm:mt-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <Button
                       type="button"
-                      variant="amber"
+                      variant="secondary"
                       size="sm"
                       onClick={(e) => {
                         e.stopPropagation();
                         onCalibrateNewBake(session);
                       }}
-                      className="gap-1.5 text-xs font-semibold"
-                      title="Calibrate next bake based on these results"
+                      className="gap-1.5"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
-                      Calibrate Next Bake
+                      Calibrate next bake
                     </Button>
-                    <div className="p-2 text-stone-400 dark:text-stone-500">
-                      {isExpanded ? (
-                        <ChevronUp className="w-5 h-5" />
-                      ) : (
-                        <ChevronDown className="w-5 h-5" />
-                      )}
-                    </div>
+                    <button
+                      type="button"
+                      aria-label={isExpanded ? 'Collapse details' : 'Expand details'}
+                      aria-expanded={isExpanded}
+                      className="p-2 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors duration-150 cursor-pointer"
+                    >
+                      {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+                    </button>
                   </div>
                 </div>
 
-                {/* Expanded Full Worksheet View (Matching Appendix 2) */}
+                {/* Expanded worksheet: flattened with hairlines and subtle tint (no nested cards) */}
                 {isExpanded && (
-                  <CardContent className="p-5 sm:p-6 border-t border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/50 space-y-6">
-                    {/* Ingredients Breakdown */}
-                    <div>
-                      <h4 className="text-xs font-bold text-stone-700 dark:text-stone-300 uppercase tracking-wider mb-2">
-                        Ingredients & Formula
-                      </h4>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
-                        <div className="p-2.5 bg-white dark:bg-stone-800 rounded-lg border border-stone-200 dark:border-stone-700">
-                          <span className="text-[10px] text-stone-400 dark:text-stone-500 block">{session.flour1Name || 'Flour 1'}</span>
-                          <span className="font-bold text-stone-800 dark:text-stone-100">{session.flour1Weight}g ({session.totalFlourWeight ? Math.round((session.flour1Weight / session.totalFlourWeight) * 100) : 0}%)</span>
+                  <CardContent className="p-5 sm:p-6 border-t border-[var(--border-hairline)] bg-[var(--surface-subtle)]/40 space-y-6">
+                    {/* Ingredients */}
+                    <div className="space-y-3">
+                      <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">Ingredients and formula</h3>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-1 tabular-nums">
+                        <div>
+                          <div className="text-[13px] text-[var(--ink-muted)]">{session.flour1Name || 'Flour 1'}</div>
+                          <div className="text-[15px] font-semibold text-[var(--ink-primary)] mt-0.5">
+                            {session.flour1Weight} g ({session.totalFlourWeight ? Math.round((session.flour1Weight / session.totalFlourWeight) * 100) : 0}%)
+                          </div>
                         </div>
-                        <div className="p-2.5 bg-white dark:bg-stone-800 rounded-lg border border-stone-200 dark:border-stone-700">
-                          <span className="text-[10px] text-stone-400 dark:text-stone-500 block">{session.flour2Name || 'Flour 2'}</span>
-                          <span className="font-bold text-stone-800 dark:text-stone-100">{session.flour2Weight}g ({session.totalFlourWeight ? Math.round((session.flour2Weight / session.totalFlourWeight) * 100) : 0}%)</span>
+                        <div>
+                          <div className="text-[13px] text-[var(--ink-muted)]">{session.flour2Name || 'Flour 2'}</div>
+                          <div className="text-[15px] font-semibold text-[var(--ink-primary)] mt-0.5">
+                            {session.flour2Weight} g ({session.totalFlourWeight ? Math.round((session.flour2Weight / session.totalFlourWeight) * 100) : 0}%)
+                          </div>
                         </div>
-                        <div className="p-2.5 bg-white dark:bg-stone-800 rounded-lg border border-stone-200 dark:border-stone-700">
-                          <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Water / Hydration</span>
-                          <span className="font-bold text-stone-800 dark:text-stone-100">{session.waterWeight}g ({session.calculatedHydration}%)</span>
+                        <div>
+                          <div className="text-[13px] text-[var(--ink-muted)]">Water and hydration</div>
+                          <div className="text-[15px] font-semibold text-[var(--ink-primary)] mt-0.5">
+                            {session.waterWeight} g ({session.calculatedHydration}%)
+                          </div>
                         </div>
-                        <div className="p-2.5 bg-white dark:bg-stone-800 rounded-lg border border-stone-200 dark:border-stone-700">
-                          <span className="text-[10px] text-stone-400 dark:text-stone-500 block">Starter / Leaven</span>
-                          <span className="font-bold text-stone-800 dark:text-stone-100">{session.starterWeight}g ({session.totalFlourWeight ? Math.round((session.starterWeight / session.totalFlourWeight) * 100) : 0}%)</span>
+                        <div>
+                          <div className="text-[13px] text-[var(--ink-muted)]">Starter</div>
+                          <div className="text-[15px] font-semibold text-[var(--ink-primary)] mt-0.5">
+                            {session.starterWeight} g ({session.totalFlourWeight ? Math.round((session.starterWeight / session.totalFlourWeight) * 100) : 0}%)
+                          </div>
                         </div>
                       </div>
                     </div>
 
-                    {/* Fermentation Protocol Metrics */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                      <div className="p-3 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700">
-                        <div className="text-[10px] text-stone-400 dark:text-stone-500 uppercase font-mono">Initial Volume</div>
-                        <div className="text-base font-bold text-stone-900 dark:text-stone-100 font-mono mt-0.5">
+                    {/* Fermentation metrics */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-[var(--border-hairline)] tabular-nums">
+                      <div>
+                        <div className="text-[13px] text-[var(--ink-muted)]">Initial volume</div>
+                        <div className="text-[20px] font-display font-bold text-[var(--ink-primary)] mt-0.5">
                           {session.startingVolumeMl} mL
                         </div>
-                        <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">Mixed at {session.mixTime}</div>
+                        <div className="text-[13px] text-[var(--ink-muted)]">Mixed at {session.mixTime}</div>
                       </div>
 
-                      <div className="p-3 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700">
-                        <div className="text-[10px] text-stone-400 dark:text-stone-500 uppercase font-mono">Cutoff Target</div>
-                        <div className="text-base font-bold text-amber-700 dark:text-amber-400 font-mono mt-0.5">
+                      <div>
+                        <div className="text-[13px] text-[var(--ink-muted)]">Cutoff target</div>
+                        <div className="text-[20px] font-display font-bold text-[var(--ink-primary)] mt-0.5">
                           +{session.targetRisePercent}% ({session.targetVolumeMl} mL)
                         </div>
-                        <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
-                          Ending temp: {session.endingDoughTemp}°F
+                        <div className="text-[13px] text-[var(--ink-muted)]">
+                          Ending temp{' '}
+                          {tempUnit === 'F' ? `${session.endingDoughTemp}°F` : `${fahrenheitToCelsius(session.endingDoughTemp)}°C`}
                         </div>
                       </div>
 
-                      <div className="p-3 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700">
-                        <div className="text-[10px] text-stone-400 dark:text-stone-500 uppercase font-mono">Cold Retard & Bake</div>
-                        <div className="text-base font-bold text-sky-800 dark:text-sky-300 font-mono mt-0.5">
+                      <div>
+                        <div className="text-[13px] text-[var(--ink-muted)]">Cold retard and bake</div>
+                        <div className="text-[20px] font-display font-bold text-[var(--ink-primary)] mt-0.5">
                           {session.coldRetardHours || 14}h in fridge
                         </div>
-                        <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">450°F (20m lid on, 20m off)</div>
+                        <div className="text-[13px] text-[var(--ink-muted)]">450°F (20m lid on, 20m off)</div>
                       </div>
                     </div>
 
-                    {/* Handling Rounds Log */}
+                    {/* Handling rounds */}
                     {session.handlingRounds.length > 0 && (
-                      <div>
-                        <h4 className="text-xs font-bold text-stone-700 dark:text-stone-300 uppercase tracking-wider mb-2">
-                          Handling & Fold Rounds
-                        </h4>
-                        <div className="divide-y divide-stone-200 dark:divide-stone-700 border border-stone-200 dark:border-stone-700 rounded-xl overflow-hidden bg-white dark:bg-stone-800 text-xs">
+                      <div className="pt-5 border-t border-[var(--border-hairline)] space-y-2.5">
+                        <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">Handling and fold rounds</h3>
+                        <div className="divide-y divide-[var(--border-hairline)]">
                           {session.handlingRounds.map((rd) => (
-                            <div key={rd.id} className="p-2.5 flex items-center justify-between">
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono text-stone-400 dark:text-stone-500">Round {rd.roundNumber}:</span>
-                                <span className="font-semibold text-stone-800 dark:text-stone-200">{rd.type}</span>
-                                {rd.notes && <span className="text-stone-500 dark:text-stone-400 italic">({rd.notes})</span>}
+                            <div key={rd.id} className="py-2 flex items-center justify-between gap-3 text-[15px]">
+                              <div className="flex items-baseline gap-2.5 min-w-0">
+                                <span className="text-[13px] text-[var(--ink-muted)] tabular-nums">Round {rd.roundNumber}</span>
+                                <span className="font-medium text-[var(--ink-primary)]">{rd.type}</span>
+                                {rd.notes && <span className="text-[13px] text-[var(--ink-muted)]">({rd.notes})</span>}
                               </div>
-                              <div className="font-mono text-stone-600 dark:text-stone-400">
-                                {rd.time} {rd.doughTemp ? `• ${rd.doughTemp}°F` : ''}
+                              <div className="text-[13px] text-[var(--ink-muted)] tabular-nums shrink-0">
+                                {rd.time}
+                                {rd.doughTemp
+                                  ? ` · ${tempUnit === 'F' ? `${rd.doughTemp}°F` : `${fahrenheitToCelsius(rd.doughTemp)}°C`}`
+                                  : ''}
                               </div>
                             </div>
                           ))}
@@ -332,21 +341,16 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
                       </div>
                     )}
 
-                    {/* Assessment & Calibration Notes */}
-                    <Alert variant="amber">
-                      <Sparkles className="w-4 h-4 text-amber-700 dark:text-amber-400" />
-                      <div>
-                        <div className="font-bold text-amber-950 dark:text-amber-200 mb-1">
-                          Crumb Assessment & Calibration Notes:
-                        </div>
-                        <p className="text-stone-800 dark:text-stone-200 leading-relaxed font-sans text-xs">
-                          {session.crumbNotes || 'No specific notes recorded for this bake.'}
-                        </p>
-                      </div>
-                    </Alert>
+                    {/* Notes */}
+                    <div className="pt-5 border-t border-[var(--border-hairline)] space-y-1.5">
+                      <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">Crumb assessment and notes</h3>
+                      <p className="text-[15px] text-[var(--ink-secondary)] leading-relaxed max-w-[65ch]">
+                        {session.crumbNotes || 'No notes recorded for this bake.'}
+                      </p>
+                    </div>
 
-                    {/* Action Bar */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-200/60 dark:border-stone-700/60">
+                    {/* Footer actions */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-[var(--border-hairline)]">
                       <Button
                         type="button"
                         variant="outline"
@@ -356,13 +360,13 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
                       >
                         {copiedId === session.id ? (
                           <>
-                            <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                            Copied Markdown
+                            <Check className="w-3.5 h-3.5" />
+                            Copied worksheet
                           </>
                         ) : (
                           <>
-                            <Copy className="w-3.5 h-3.5 text-stone-500 dark:text-stone-400" />
-                            Copy Worksheet
+                            <Copy className="w-3.5 h-3.5" />
+                            Copy worksheet
                           </>
                         )}
                       </Button>
@@ -372,10 +376,10 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
                         variant="ghost"
                         size="sm"
                         onClick={() => onDeleteSession(session.id)}
-                        className="text-rose-600 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 gap-1.5"
+                        className="gap-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                        Delete Log
+                        Delete log
                       </Button>
                     </div>
                   </CardContent>
@@ -397,7 +401,6 @@ interface CalibrationInsightsProps {
 function CalibrationInsights({ logs, tempUnit }: CalibrationInsightsProps) {
   if (logs.length === 0) return null;
 
-  // Latest bake at each ending dough temp, and the ±10% rule for the next one.
   const byTempF = new Map<number, { target: number; outcome?: string }>();
   for (const s of [...logs].sort((a, b) => (a.date < b.date ? -1 : 1))) {
     byTempF.set(Math.round(s.endingDoughTemp), { target: s.targetRisePercent, outcome: s.crumbOutcome });
@@ -406,27 +409,37 @@ function CalibrationInsights({ logs, tempUnit }: CalibrationInsightsProps) {
   const speed = calibrateSpeedFactor(logs);
 
   return (
-    <Card className="p-4 space-y-2">
-      <div className="text-sm font-bold">
+    <Card className="p-5 sm:p-6 space-y-3">
+      <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
         Next time{' '}
         <InfoTip label="About these suggestions">
-          From your latest bake at each dough temperature: underproofed → aim 10% higher, overproofed → 10% lower, perfect → same.
-          Starter speed compares your bulk times with Tom Cucuzza’s timetables (below 1× = faster); the Plan screen uses it.
+          From your latest bake at each dough temperature: underproofed aims 10% higher, overproofed aims 10% lower, and
+          nicely proofed keeps the same target. Starter speed compares your bulk times with Tom Cucuzza's timetables (below
+          1× is faster); the Plan screen applies it automatically.
         </InfoTip>
-      </div>
-      <ul className="text-sm space-y-1">
+      </h2>
+      <ul className="divide-y divide-[var(--border-hairline)] text-[15px] tabular-nums">
         {rows.map(([tempF, r]) => {
-          const next = r.outcome === 'underproofed' ? r.target + 10 : r.outcome === 'overproofed' ? Math.max(20, r.target - 10) : r.target;
+          const next =
+            r.outcome === 'underproofed'
+              ? r.target + 10
+              : r.outcome === 'overproofed'
+                ? Math.max(20, r.target - 10)
+                : r.target;
           return (
-            <li key={tempF} className="flex justify-between font-mono">
-              <span>{tempUnit === 'F' ? `${tempF}°F` : `${fahrenheitToCelsius(tempF)}°C`}</span>
-              <span className="font-bold text-emerald-700 dark:text-emerald-400">aim +{next}%</span>
+            <li key={tempF} className="py-2.5 flex justify-between">
+              <span className="text-[var(--ink-secondary)]">
+                {tempUnit === 'F' ? `${tempF}°F` : `${fahrenheitToCelsius(tempF)}°C`}
+              </span>
+              <span className="font-semibold text-[var(--ink-primary)]">Aim +{next}%</span>
             </li>
           );
         })}
-        <li className="flex justify-between font-mono text-stone-600 dark:text-stone-400">
-          <span>Starter speed</span>
-          <span>{speed.samples.length ? `${speed.factor.toFixed(2)}×` : 'needs a logged bake'}</span>
+        <li className="py-2.5 flex justify-between">
+          <span className="text-[var(--ink-muted)]">Starter speed</span>
+          <span className="font-semibold text-[var(--ink-primary)]">
+            {speed.samples.length ? `${speed.factor.toFixed(2)}×` : 'Needs a logged bake'}
+          </span>
         </li>
       </ul>
     </Card>

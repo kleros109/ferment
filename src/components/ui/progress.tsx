@@ -19,14 +19,14 @@ export const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
         aria-valuemax={max}
         aria-valuenow={value}
         className={cn(
-          'relative h-2.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800 border border-stone-200/60 dark:border-stone-700/60',
+          'relative h-2 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]',
           className
         )}
         {...props}
       >
         <div
           className={cn(
-            'h-full bg-amber-600 dark:bg-amber-500 transition-all duration-300 ease-out rounded-full',
+            'h-full bg-[var(--accent-fill)] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] rounded-full',
             indicatorClassName
           )}
           style={{ width: `${percentage}%` }}

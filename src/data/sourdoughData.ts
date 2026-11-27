@@ -20,10 +20,10 @@ export const DOUGH_TEMP_GUIDE: TempGuideEntry[] = [
 ];
 
 export const VESSEL_RECOMMENDATIONS: VesselRecommendation[] = [
-  { loaves: 1, flourWeightGrams: 500, startingVolumeMl: 750, warmVesselSize: '1.2 – 2 L / Qt', coolVesselSize: '2 – 3 L / Qt' },
-  { loaves: 2, flourWeightGrams: 1000, startingVolumeMl: 1500, warmVesselSize: '2.25 – 3 L / Qt', coolVesselSize: '3 – 4 L / Qt' },
-  { loaves: 3, flourWeightGrams: 1500, startingVolumeMl: 2250, warmVesselSize: '3.38 – 4 L / Qt', coolVesselSize: '4.5 – 5 L / Qt' },
-  { loaves: 4, flourWeightGrams: 2000, startingVolumeMl: 3000, warmVesselSize: '4.5 – 5 L / Qt', coolVesselSize: '6 – 7 L / Qt' },
+  { loaves: 1, flourWeightGrams: 500, startingVolumeMl: 750, warmVesselSize: '1.2-2 L / Qt', coolVesselSize: '2-3 L / Qt' },
+  { loaves: 2, flourWeightGrams: 1000, startingVolumeMl: 1500, warmVesselSize: '2.25-3 L / Qt', coolVesselSize: '3-4 L / Qt' },
+  { loaves: 3, flourWeightGrams: 1500, startingVolumeMl: 2250, warmVesselSize: '3.38-4 L / Qt', coolVesselSize: '4.5-5 L / Qt' },
+  { loaves: 4, flourWeightGrams: 2000, startingVolumeMl: 3000, warmVesselSize: '4.5-5 L / Qt', coolVesselSize: '6-7 L / Qt' },
 ];
 
 export const BULK_O_MATIC_CRITERIA: BulkOMaticCriterion[] = [
@@ -108,7 +108,7 @@ export const CRUMB_DIAGNOSIS_DATA = [
     color: 'amber',
     symptoms: [
       'Dense, gummy texture, especially near the bottom crust',
-      'Uneven "fool\'s crumb" — large cavernous holes surrounded by tight, gummy dough',
+      'Uneven "fool\'s crumb": large cavernous holes surrounded by tight, gummy dough',
       'Pyramid or triangular loaf shape with sharp rupture / tear near bottom',
       'Pale or pale-yellow crumb with heavy mouthfeel',
     ],
@@ -153,7 +153,7 @@ export const REFERENCES_DATA: ReferenceLink[] = [
     url: 'https://youtu.be/MVUGtiDJ6qY',
     youtubeId: 'MVUGtiDJ6qY',
     category: 'youtube',
-    author: 'Tom Cucuzza – The Sourdough Journey',
+    author: 'Tom Cucuzza, The Sourdough Journey',
     badge: 'Core Two-Factor Masterclass',
     description: 'Tom Cucuzza details his revolutionary two-factor method that dispels the myth of "let it double". Learn why warm dough needs a 30% cutoff and cold dough needs a 75-100% cutoff to account for cold retard cooling curves.',
     bulletPoints: [
@@ -168,7 +168,7 @@ export const REFERENCES_DATA: ReferenceLink[] = [
     url: 'https://youtu.be/O35PWbLPgCE',
     youtubeId: 'O35PWbLPgCE',
     category: 'youtube',
-    author: 'Tom Cucuzza – The Sourdough Journey',
+    author: 'Tom Cucuzza, The Sourdough Journey',
     badge: 'Crumb Reading & Calibration',
     description: 'A visual masterclass comparing underproofed, properly proofed, and overproofed crumbs. Explains the "fool\'s crumb", dense bands, and how to calibrate future bakes in +5% or +10% increments.',
     bulletPoints: [
@@ -183,7 +183,7 @@ export const REFERENCES_DATA: ReferenceLink[] = [
     url: 'https://youtu.be/YdaBZfzT-QQ',
     youtubeId: 'YdaBZfzT-QQ',
     category: 'youtube',
-    author: 'Tom Cucuzza – The Sourdough Journey',
+    author: 'Tom Cucuzza, The Sourdough Journey',
     badge: 'Sensory Criteria for Warm Dough',
     description: 'When working with warm dough (>= 76°F / 24.5°C), percentage rise happens fast. Tom provides the 9 sensory criteria (doming, jiggle, webbing, smell, edge release) to nail the cutoff with surgical precision.',
     bulletPoints: [

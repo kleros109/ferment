@@ -3,32 +3,32 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 touch-manipulation select-none cursor-pointer',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-[15px] font-semibold transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-strong)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40 touch-manipulation select-none cursor-pointer',
   {
     variants: {
       variant: {
         default:
-          'bg-amber-600 text-white shadow-sm hover:bg-amber-700 active:scale-[0.98] dark:bg-amber-500 dark:text-stone-950 dark:hover:bg-amber-400 font-semibold',
+          'bg-amber-600 text-white hover:opacity-90 active:scale-[0.98] dark:bg-amber-500 dark:text-stone-950',
         secondary:
-          'bg-stone-100 text-stone-800 hover:bg-stone-200 active:scale-[0.98] dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700',
+          'bg-[var(--surface-subtle)] text-[var(--ink-primary)] hover:bg-stone-200 dark:hover:bg-stone-800 active:scale-[0.98]',
         outline:
-          'border border-stone-200 bg-white/80 hover:bg-stone-100/80 text-stone-800 active:scale-[0.98] dark:border-stone-800 dark:bg-stone-900/80 dark:text-stone-200 dark:hover:bg-stone-800',
+          'border border-[var(--border-hairline)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--ink-primary)] active:scale-[0.98]',
         ghost:
-          'hover:bg-stone-100 text-stone-700 active:scale-[0.98] dark:text-stone-300 dark:hover:bg-stone-800/80',
-        link: 'text-amber-600 underline-offset-4 hover:underline dark:text-amber-400 p-0 h-auto',
+          'hover:bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] active:scale-[0.98]',
+        link: 'text-[var(--ink-primary)] underline-offset-4 hover:underline p-0 h-auto',
         destructive:
-          'bg-rose-600 text-white shadow-sm hover:bg-rose-700 active:scale-[0.98] dark:bg-rose-900 dark:text-rose-100 dark:hover:bg-rose-800',
+          'bg-amber-600 text-white hover:opacity-90 active:scale-[0.98] dark:bg-amber-500 dark:text-stone-950',
         amber:
-          'bg-amber-500/15 text-amber-900 border border-amber-500/30 hover:bg-amber-500/25 active:scale-[0.98] dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-500/30 dark:hover:bg-amber-500/30 font-medium',
+          'bg-[var(--surface-subtle)] text-[var(--ink-primary)] border border-[var(--border-hairline)] hover:border-[var(--ink-muted)] active:scale-[0.98]',
         emerald:
-          'bg-amber-600 text-white shadow-sm hover:bg-amber-700 active:scale-[0.98] dark:bg-amber-500 dark:text-stone-950 dark:hover:bg-amber-400 font-semibold',
+          'bg-amber-600 text-white hover:opacity-90 active:scale-[0.98] dark:bg-amber-500 dark:text-stone-950',
       },
       size: {
-        default: 'h-9 px-4 py-2',
-        sm: 'h-8 rounded-lg px-3 text-xs',
-        lg: 'h-11 rounded-xl px-5 text-base font-semibold',
-        icon: 'h-9 w-9 p-0 shrink-0',
-        'icon-sm': 'h-7 w-7 rounded-lg p-0 shrink-0',
+        default: 'h-10 px-4',
+        sm: 'h-9 rounded-lg px-3 text-[13px]',
+        lg: 'h-12 rounded-xl px-5 text-[15px]',
+        icon: 'h-10 w-10 p-0 shrink-0',
+        'icon-sm': 'h-8 w-8 rounded-lg p-0 shrink-0',
         'icon-lg': 'h-11 w-11 rounded-xl p-0 shrink-0',
       },
     },

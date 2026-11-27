@@ -4,10 +4,7 @@ import {
   Pause,
   RotateCcw,
   CheckCircle2,
-  Clock,
   ChevronRight,
-  Sparkles,
-  Snowflake,
   Save,
   Plus,
   Minus,
@@ -15,9 +12,6 @@ import {
   ChevronDown,
   ChevronUp,
   Check,
-  Flame,
-  Scale,
-  Thermometer
 } from 'lucide-react';
 import { BakeSession, BulkFoldRound, TempUnit } from '../types';
 import { BakeRuntimeController, BAKE_STEPS, TOTAL_STEPS } from '../hooks/useBakeRuntime';
@@ -29,11 +23,10 @@ import {
 } from '../utils/fermentCalculations';
 import { CRUMB_DIAGNOSIS_DATA } from '../data/sourdoughData';
 import { Button } from './ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
-import { Badge } from './ui/badge';
+import { Card, CardContent } from './ui/card';
 import { Progress } from './ui/progress';
 import { Input } from './ui/input';
-import { Alert, AlertTitle, AlertDescription } from './ui/alert';
+import { SegmentedControl } from './ui/segmented-control';
 
 interface ActiveTrackerTabProps {
   session: BakeSession;
@@ -44,6 +37,8 @@ interface ActiveTrackerTabProps {
   onOpenBulkOMatic: () => void;
 }
 
+type TimerQuickPreset = 'fold' | 'rest' | 'steam';
+
 export function ActiveTrackerTab({
   session,
   setSession,
@@ -52,18 +47,14 @@ export function ActiveTrackerTab({
   onSaveToLog,
   onOpenBulkOMatic,
 }: ActiveTrackerTabProps) {
-  // Step and interval timer live in the shared bake runtime, not component
-  // state: a reload, screen lock, or re-open from the home screen has to come
-  // back to the same step with the same time left.
   const currentStep = runtime.step;
   const setCurrentStep = runtime.setStep;
 
-  // Input states for active step adjustments
   const [roundType, setRoundType] = useState<'Stretch and Fold' | 'Coil Fold'>('Stretch and Fold');
   const [roundTempF, setRoundTempF] = useState<number>(session.endingDoughTemp || 75);
   const [roundNote, setRoundNote] = useState<string>('');
+  const [quickPreset, setQuickPreset] = useState<TimerQuickPreset>('fold');
 
-  // Step 4 Volume check state
   const [currentCheckVolume, setCurrentCheckVolume] = useState<number>(
     session.actualEndingVolumeMl || session.startingVolumeMl
   );
@@ -71,7 +62,6 @@ export function ActiveTrackerTab({
   const [domeHigh, setDomeHigh] = useState<number>(session.domeHighPointMl || 1200);
   const [showCoolingCurve, setShowCoolingCurve] = useState<boolean>(false);
 
-  // Add a fold round to session
   const handleAddFoldRound = () => {
     const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const newRound: BulkFoldRound = {
@@ -88,11 +78,9 @@ export function ActiveTrackerTab({
       endingDoughTemp: roundTempF,
     }));
     setRoundNote('');
-    // Start standard 30 min timer for next fold
-    runtime.startTimer(30, `Round ${newRound.roundNumber + 1} Fold`);
+    runtime.startTimer(30, `Round ${newRound.roundNumber + 1} fold`);
   };
 
-  // Update target rise based on measured temperature
   const handleUpdateDoughTemp = (newTempF: number) => {
     const guide = getGuideForTemperature(newTempF);
     const targetCalc = calculateTargetVolume(session.startingVolumeMl, guide.targetRise, 50);
@@ -104,24 +92,26 @@ export function ActiveTrackerTab({
     }));
   };
 
+  const applyQuickPreset = (preset: TimerQuickPreset) => {
+    setQuickPreset(preset);
+    if (preset === 'fold') runtime.startTimer(30, 'Stretch & fold (30m)');
+    else if (preset === 'rest') runtime.startTimer(25, 'Bench rest (25m)');
+    else runtime.startTimer(20, 'Bake steam (20m)');
+  };
+
   const stepsList = BAKE_STEPS.map((step, index) => ({ num: index + 1, title: step.title }));
 
   const renderTimerCard = () => (
-    <Card className="border-stone-200 dark:border-stone-800 shadow-sm overflow-hidden">
-      <CardHeader className="p-4 sm:p-5 pb-3">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 uppercase tracking-wider flex items-center gap-1.5">
-            <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            Active Interval Timer
-          </span>
-          <Badge variant="outline" className="text-[11px] font-mono text-stone-500 dark:text-stone-400 max-w-[150px] truncate">
-            {runtime.timerLabel}
-          </Badge>
+    <Card className="border-[var(--border-strong)]">
+      <CardContent className="p-5 space-y-4">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+            Interval timer
+          </h2>
+          <span className="text-[13px] text-[var(--ink-muted)] truncate max-w-[160px]">{runtime.timerLabel}</span>
         </div>
-      </CardHeader>
 
-      <CardContent className="p-4 sm:p-5 pt-0 space-y-3">
-        <div className="py-2.5 sm:py-3 text-center bg-amber-50/70 dark:bg-stone-950 rounded-xl text-amber-900 dark:text-amber-400 font-mono text-3xl sm:text-4xl font-extrabold tracking-widest shadow-inner border border-amber-200/80 dark:border-stone-800">
+        <div className="py-3 text-center rounded-xl bg-[var(--surface-subtle)] font-display text-[36px] font-bold tabular-nums tracking-[-0.03em] text-[var(--ink-primary)]">
           {runtime.remainingLabel}
         </div>
 
@@ -129,144 +119,118 @@ export function ActiveTrackerTab({
           <Button
             type="button"
             onClick={runtime.toggleTimer}
-            variant={runtime.timerRunning ? 'destructive' : 'emerald'}
-            className="flex-1 text-xs sm:text-sm font-bold shadow-sm"
+            variant={runtime.timerRunning ? 'secondary' : 'default'}
+            className="flex-1"
           >
-            {runtime.timerRunning ? <Pause className="w-4 h-4 mr-1.5" /> : <Play className="w-4 h-4 mr-1.5" />}
-            {runtime.timerRunning ? 'Pause Timer' : 'Start Timer'}
+            {runtime.timerRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+            {runtime.timerRunning ? 'Pause timer' : 'Start timer'}
           </Button>
           <Button
             type="button"
             variant="outline"
             size="icon"
             onClick={runtime.resetTimer}
-            className="shrink-0 text-stone-600 dark:text-stone-300"
+            aria-label="Reset interval timer"
             title="Reset interval timer"
           >
             <RotateCcw className="w-4 h-4" />
           </Button>
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5 pt-1">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => runtime.startTimer(30, 'Stretch & Fold (30m)')}
-            className="text-[11px] font-mono px-1 h-8"
-          >
-            30m Fold
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => runtime.startTimer(25, 'Bench Rest (25m)')}
-            className="text-[11px] font-mono px-1 h-8"
-          >
-            25m Rest
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => runtime.startTimer(20, 'Bake Steam (20m)')}
-            className="text-[11px] font-mono px-1 h-8"
-          >
-            20m Steam
-          </Button>
-        </div>
+        <SegmentedControl<TimerQuickPreset>
+          ariaLabel="Timer quick presets"
+          size="sm"
+          options={[
+            { value: 'fold', label: '30m fold' },
+            { value: 'rest', label: '25m rest' },
+            { value: 'steam', label: '20m steam' },
+          ]}
+          value={quickPreset}
+          onChange={applyQuickPreset}
+        />
       </CardContent>
     </Card>
   );
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12">
-      {/* Active Session Header Banner */}
-      <div className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 rounded-2xl p-5 sm:p-6 border border-stone-200/90 dark:border-stone-800 shadow-sm dark:shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 dark:border-stone-800 pb-4">
+    <div className="space-y-6">
+      {/* Header summary */}
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <div className="mb-2">
-              <Badge variant="emerald" pulseDot={true}>
-                Live Baking Session
-              </Badge>
-            </div>
-            <h1 className="font-serif text-2xl font-bold text-stone-900 dark:text-white">
-              {session.title || 'Sourdough Country Loaf'}
+            <h1 className="font-display text-[28px] sm:text-[34px] font-bold tracking-[-0.03em] leading-tight text-[var(--ink-primary)]">
+              {session.title || 'Sourdough country loaf'}
             </h1>
-            <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-              Started {session.date} at {session.mixTime} • {session.totalFlourWeight}g flour • {session.calculatedHydration}% Hydration
+            <p className="text-[15px] text-[var(--ink-muted)] mt-1 tabular-nums">
+              Started {session.date} at {session.mixTime} · {session.totalFlourWeight} g flour · {session.calculatedHydration}% hydration
             </p>
           </div>
 
-          {/* Quick Stats Pill */}
-          <div className="grid grid-cols-3 divide-x divide-stone-200 dark:divide-stone-700/80 bg-stone-50 dark:bg-stone-800/80 p-2 sm:p-2.5 rounded-xl border border-stone-200/80 dark:border-stone-700/60 font-mono text-center text-xs">
-            <div className="px-2">
-              <div className="text-[10px] text-stone-500 dark:text-stone-400 uppercase tracking-tight">Dough Temp</div>
-              <div className="text-amber-700 dark:text-amber-400 font-bold text-sm sm:text-base">
+          <div className="grid grid-cols-3 divide-x divide-[var(--border-hairline)] rounded-xl bg-[var(--surface-card)] border border-[var(--border-hairline)] py-2.5 px-2 text-center tabular-nums shrink-0">
+            <div className="px-3">
+              <div className="text-[13px] text-[var(--ink-muted)]">Dough</div>
+              <div className="text-[15px] font-semibold text-[var(--ink-primary)]">
                 {tempUnit === 'F' ? `${session.endingDoughTemp}°F` : `${fahrenheitToCelsius(session.endingDoughTemp)}°C`}
               </div>
             </div>
-            <div className="px-2">
-              <div className="text-[10px] text-stone-500 dark:text-stone-400 uppercase tracking-tight">Target Rise</div>
-              <div className="text-amber-700 dark:text-amber-400 font-bold text-sm sm:text-base">+{session.targetRisePercent}%</div>
+            <div className="px-3">
+              <div className="text-[13px] text-[var(--ink-muted)]">Rise</div>
+              <div className="text-[15px] font-semibold text-[var(--ink-primary)]">+{session.targetRisePercent}%</div>
             </div>
-            <div className="px-2">
-              <div className="text-[10px] text-stone-500 dark:text-stone-400 uppercase tracking-tight">Target Cutoff</div>
-              <div className="text-emerald-700 dark:text-emerald-400 font-bold text-sm sm:text-base">{session.targetVolumeMl} mL</div>
+            <div className="px-3">
+              <div className="text-[13px] text-[var(--ink-muted)]">Cutoff</div>
+              <div className="text-[15px] font-semibold text-[var(--ink-primary)]">{session.targetVolumeMl} mL</div>
             </div>
           </div>
         </div>
 
-        {/* Mobile Step Navigator */}
-        <div className="md:hidden space-y-2 pt-1">
-          <div className="flex items-center justify-between gap-2">
+        {/* Mobile step selector */}
+        <div className="md:hidden space-y-2.5">
+          <div className="flex items-center gap-2">
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               size="sm"
               disabled={currentStep <= 1}
               onClick={runtime.prevStep}
-              className="text-xs font-semibold"
-              aria-label="Previous Step"
+              aria-label="Previous step"
             >
-              <ChevronLeft className="w-3.5 h-3.5 mr-1" />
+              <ChevronLeft className="w-4 h-4" />
               Prev
             </Button>
             <div className="relative flex-1">
               <select
                 value={currentStep}
                 onChange={(e) => setCurrentStep(Number(e.target.value))}
-                className="w-full appearance-none bg-stone-100 dark:bg-stone-800 text-stone-900 dark:text-amber-300 font-bold text-xs py-2 px-3 rounded-xl border border-stone-200 dark:border-stone-700 text-center pr-7 cursor-pointer focus:outline-none focus:ring-1 focus:ring-amber-400 min-h-[38px]"
+                aria-label="Select baking step"
+                className="w-full appearance-none bg-[var(--surface-card)] text-[var(--ink-primary)] font-semibold text-[13px] h-9 px-3 pr-8 rounded-lg border border-[var(--border-hairline)] cursor-pointer"
               >
                 {stepsList.map((st) => (
-                  <option key={st.num} value={st.num} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-white">
-                    Step {st.num}: {st.title}
+                  <option key={st.num} value={st.num}>
+                    {st.num}. {st.title}
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 w-3.5 h-3.5" />
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] w-4 h-4" />
             </div>
             <Button
               type="button"
-              variant="amber"
+              variant="secondary"
               size="sm"
               disabled={currentStep >= TOTAL_STEPS}
               onClick={runtime.nextStep}
-              className="text-xs font-bold"
-              aria-label="Next Step"
+              aria-label="Next step"
             >
               Next
-              <ChevronRight className="w-3.5 h-3.5 ml-1" />
+              <ChevronRight className="w-4 h-4" />
             </Button>
           </div>
-          {/* Visual Step Progress Bar */}
-          <Progress value={(currentStep / TOTAL_STEPS) * 100} className="h-1.5 bg-stone-100 dark:bg-stone-800" indicatorClassName="bg-gradient-to-r from-amber-500 to-emerald-400" />
+          <Progress value={(currentStep / TOTAL_STEPS) * 100} className="h-1.5" />
         </div>
 
-        {/* Desktop 9-Step Horizontal Progress Ribbon */}
-        <div className="hidden md:block overflow-x-auto no-scrollbar py-1">
-          <div className="flex items-center min-w-max gap-1">
+        {/* Desktop 9-step strip */}
+        <div className="hidden md:block overflow-x-auto no-scrollbar pb-1">
+          <div className="flex items-center min-w-max gap-1.5">
             {stepsList.map((st) => {
               const isCurrent = currentStep === st.num;
               const isPast = currentStep > st.num;
@@ -275,21 +239,15 @@ export function ActiveTrackerTab({
                   key={st.num}
                   type="button"
                   onClick={() => setCurrentStep(st.num)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                  className={`flex items-center gap-1.5 px-3 h-9 rounded-lg text-[13px] cursor-pointer transition-[background-color,color] duration-150 ${
                     isCurrent
-                      ? 'bg-amber-600 text-white dark:text-stone-950 font-bold shadow-xs ring-1 ring-amber-400'
+                      ? 'bg-amber-600 text-white dark:text-stone-950 font-semibold'
                       : isPast
-                      ? 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700'
-                      : 'text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'
+                        ? 'bg-[var(--surface-subtle)] text-[var(--ink-primary)] font-medium'
+                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]/60 font-medium'
                   }`}
                 >
-                  <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-mono ${
-                      isCurrent ? 'bg-stone-950 text-amber-400' : isPast ? 'bg-stone-400 text-white' : 'bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400'
-                    }`}
-                  >
-                    {isPast ? '✓' : st.num}
-                  </span>
+                  <span className="tabular-nums">{isPast ? '✓' : `${st.num}.`}</span>
                   <span>{st.title}</span>
                 </button>
               );
@@ -298,52 +256,39 @@ export function ActiveTrackerTab({
         </div>
       </div>
 
-      {/* Mobile Interval Timer */}
-      <div className="block lg:hidden">
-        {renderTimerCard()}
-      </div>
+      {/* Mobile timer */}
+      <div className="block lg:hidden">{renderTimerCard()}</div>
 
-      {/* Main Interactive Stage for Current Step */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        {/* Left Column: Active Step Details & Interactive Controls */}
-        <div className="lg:col-span-8 space-y-6">
-          
-          {/* STEP 1: MIX & STARTING VOLUME */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Active step worksheet */}
+        <div className="lg:col-span-8">
           {currentStep === 1 && (
-            <Card className="border-stone-200 dark:border-stone-800 shadow-sm">
-              <CardHeader className="p-6 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 font-bold font-mono text-lg">
-                    1
-                  </div>
-                  <div>
-                    <CardTitle className="text-lg font-bold text-stone-900 dark:text-white">
-                      Step 1: Mix & Starting Volume
-                    </CardTitle>
-                    <CardDescription className="text-xs text-stone-500 dark:text-stone-400">
-                      Transfer mixed dough into measuring container and level surface.
-                    </CardDescription>
-                  </div>
+            <Card>
+              <CardContent className="p-5 sm:p-6 space-y-5">
+                <div>
+                  <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                    1. Mix and measure starting volume
+                  </h2>
+                  <p className="text-[15px] text-[var(--ink-muted)] mt-1">
+                    Transfer mixed dough into a straight-sided measuring vessel and level the surface.
+                  </p>
                 </div>
-              </CardHeader>
 
-              <CardContent className="p-6 pt-0 space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-stone-50 dark:bg-stone-800/60 rounded-xl border border-stone-200 dark:border-stone-700">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--border-hairline)]">
                   <div>
-                    <label className="text-xs font-medium text-stone-700 dark:text-stone-300 block mb-1">
-                      Mix Started Time:
+                    <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
+                      Mix started time
                     </label>
                     <Input
                       type="time"
                       value={session.mixTime}
                       onChange={(e) => setSession((prev) => ({ ...prev, mixTime: e.target.value }))}
-                      className="font-mono text-sm bg-white dark:bg-stone-900"
+                      className="tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-stone-700 dark:text-stone-300 block mb-1">
-                      Marked Starting Volume (mL):
+                    <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
+                      Starting volume (mL)
                     </label>
                     <div className="flex items-center gap-1.5">
                       <Button
@@ -353,36 +298,22 @@ export function ActiveTrackerTab({
                         onClick={() => {
                           const val = Math.max(100, session.startingVolumeMl - 25);
                           const targetCalc = calculateTargetVolume(val, session.targetRisePercent, 50);
-                          setSession((prev) => ({
-                            ...prev,
-                            startingVolumeMl: val,
-                            targetVolumeMl: targetCalc.rounded,
-                          }));
+                          setSession((prev) => ({ ...prev, startingVolumeMl: val, targetVolumeMl: targetCalc.rounded }));
                         }}
-                        className="w-10 h-10 shrink-0"
                         aria-label="Decrease starting volume"
                       >
                         <Minus className="w-4 h-4" />
                       </Button>
-                      <div className="relative flex-1">
-                        <Input
-                          type="number"
-                          value={session.startingVolumeMl}
-                          onChange={(e) => {
-                            const val = parseInt(e.target.value) || 0;
-                            const targetCalc = calculateTargetVolume(val, session.targetRisePercent, 50);
-                            setSession((prev) => ({
-                              ...prev,
-                              startingVolumeMl: val,
-                              targetVolumeMl: targetCalc.rounded,
-                            }));
-                          }}
-                          className="text-center font-mono font-bold text-base pr-8 bg-white dark:bg-stone-900"
-                        />
-                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-stone-400 font-mono pointer-events-none">
-                          mL
-                        </span>
-                      </div>
+                      <Input
+                        type="number"
+                        value={session.startingVolumeMl}
+                        onChange={(e) => {
+                          const val = parseInt(e.target.value) || 0;
+                          const targetCalc = calculateTargetVolume(val, session.targetRisePercent, 50);
+                          setSession((prev) => ({ ...prev, startingVolumeMl: val, targetVolumeMl: targetCalc.rounded }));
+                        }}
+                        className="text-center font-semibold tabular-nums"
+                      />
                       <Button
                         type="button"
                         variant="outline"
@@ -390,13 +321,8 @@ export function ActiveTrackerTab({
                         onClick={() => {
                           const val = session.startingVolumeMl + 25;
                           const targetCalc = calculateTargetVolume(val, session.targetRisePercent, 50);
-                          setSession((prev) => ({
-                            ...prev,
-                            startingVolumeMl: val,
-                            targetVolumeMl: targetCalc.rounded,
-                          }));
+                          setSession((prev) => ({ ...prev, startingVolumeMl: val, targetVolumeMl: targetCalc.rounded }));
                         }}
-                        className="w-10 h-10 shrink-0"
                         aria-label="Increase starting volume"
                       >
                         <Plus className="w-4 h-4" />
@@ -405,21 +331,13 @@ export function ActiveTrackerTab({
                   </div>
                 </div>
 
-                <div className="px-3.5 py-2.5 bg-amber-50/70 dark:bg-amber-950/30 rounded-xl border border-amber-200/80 dark:border-amber-800/40 text-xs text-amber-900 dark:text-amber-300 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span>
-                    <strong>Shorthand:</strong> 500g flour at 75% hydration ≈ 750 mL starting volume (~1.5× dry flour weight).
-                  </span>
-                </div>
+                <p className="text-[13px] text-[var(--ink-muted)]">
+                  Rule of thumb: 500 g flour at 75% hydration starts near 750 mL (~1.5× dry flour weight).
+                </p>
 
-                <div className="flex justify-end pt-2">
-                  <Button
-                    type="button"
-                    variant="default"
-                    onClick={() => setCurrentStep(2)}
-                    className="gap-2"
-                  >
-                    Proceed to Step 2: Bulk Handling
+                <div className="flex justify-end pt-2 border-t border-[var(--border-hairline)]">
+                  <Button type="button" onClick={() => setCurrentStep(2)}>
+                    Continue to folds
                     <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>
@@ -427,61 +345,41 @@ export function ActiveTrackerTab({
             </Card>
           )}
 
-          {/* STEP 2: BULK FERMENTATION HANDLING (FOLDS) */}
           {currentStep === 2 && (
-            <Card className="border-stone-200 dark:border-stone-800 shadow-sm">
-              <CardHeader className="p-6 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 font-bold font-mono text-lg">
-                    2
-                  </div>
-                  <div>
-                    <CardTitle className="text-lg font-bold text-stone-900 dark:text-white">
-                      Step 2: Dough Handling (Stretch & Folds, Coil Folds)
-                    </CardTitle>
-                    <CardDescription className="text-xs text-stone-500 dark:text-stone-400">
-                      Log fold rounds spaced 30 minutes apart. Take dough temperature on your final round.
-                    </CardDescription>
-                  </div>
+            <Card>
+              <CardContent className="p-5 sm:p-6 space-y-5">
+                <div>
+                  <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                    2. Build strength with folds
+                  </h2>
+                  <p className="text-[15px] text-[var(--ink-muted)] mt-1">
+                    Log 3 to 5 fold rounds spaced 30 minutes apart. Take dough temperature on your final round.
+                  </p>
                 </div>
-              </CardHeader>
 
-              <CardContent className="p-6 pt-0 space-y-5">
-                {/* Logged Fold Rounds Table */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold text-stone-800 dark:text-stone-200 uppercase tracking-wider">
-                      Completed Fold Rounds ({session.handlingRounds.length})
-                    </h3>
-                    <Badge variant="secondary" className="text-xs">
-                      Typical: 3–5 rounds
-                    </Badge>
+                <div className="space-y-2.5">
+                  <div className="text-[13px] font-semibold text-[var(--ink-muted)] tabular-nums">
+                    Completed rounds ({session.handlingRounds.length})
                   </div>
-
                   {session.handlingRounds.length === 0 ? (
-                    <div className="p-6 text-center border-2 border-dashed border-stone-200 dark:border-stone-800 rounded-xl text-stone-400 dark:text-stone-500 text-xs">
-                      No fold rounds recorded yet. Use the logger below to log Round 1.
+                    <div className="p-4 rounded-xl bg-[var(--surface-subtle)] text-[15px] text-[var(--ink-muted)]">
+                      No fold rounds recorded yet.
                     </div>
                   ) : (
-                    <div className="divide-y divide-stone-100 dark:divide-stone-800 border border-stone-200 dark:border-stone-800 rounded-xl overflow-hidden text-xs">
+                    <div className="divide-y divide-[var(--border-hairline)] border-t border-b border-[var(--border-hairline)]">
                       {session.handlingRounds.map((rd) => (
-                        <div key={rd.id} className="p-3 flex items-center justify-between bg-stone-50/50 dark:bg-stone-800/40 hover:bg-stone-50 dark:hover:bg-stone-800/60">
-                          <div className="flex items-center gap-3">
-                            <Badge variant="amber" className="w-6 h-6 p-0 rounded-full flex items-center justify-center font-mono">
-                              {rd.roundNumber}
-                            </Badge>
-                            <div>
-                              <div className="font-semibold text-stone-900 dark:text-stone-100">{rd.type}</div>
-                              {rd.notes && <div className="text-stone-500 dark:text-stone-400 text-[11px]">{rd.notes}</div>}
-                            </div>
+                        <div key={rd.id} className="py-3 flex items-center justify-between gap-3 text-[15px]">
+                          <div>
+                            <span className="font-semibold text-[var(--ink-primary)]">
+                              Round {rd.roundNumber}: {rd.type}
+                            </span>
+                            {rd.notes && <span className="text-[13px] text-[var(--ink-muted)] ml-2">{rd.notes}</span>}
                           </div>
-                          <div className="text-right font-mono">
-                            <div className="text-stone-800 dark:text-stone-200 font-medium">{rd.time}</div>
-                            {rd.doughTemp && (
-                              <div className="text-stone-500 dark:text-stone-400 text-[11px]">
-                                {tempUnit === 'F' ? `${rd.doughTemp}°F` : `${fahrenheitToCelsius(rd.doughTemp)}°C`}
-                              </div>
-                            )}
+                          <div className="text-[13px] text-[var(--ink-muted)] tabular-nums shrink-0">
+                            {rd.time}
+                            {rd.doughTemp
+                              ? ` · ${tempUnit === 'F' ? `${rd.doughTemp}°F` : `${fahrenheitToCelsius(rd.doughTemp)}°C`}`
+                              : ''}
                           </div>
                         </div>
                       ))}
@@ -489,26 +387,25 @@ export function ActiveTrackerTab({
                   )}
                 </div>
 
-                {/* Add New Fold Round Form */}
-                <div className="p-4 bg-stone-50 dark:bg-stone-800/60 rounded-xl border border-stone-200 dark:border-stone-700 space-y-3">
-                  <div className="text-xs font-semibold text-stone-900 dark:text-stone-100">
-                    Log Fold Round #{session.handlingRounds.length + 1}
+                <div className="p-4 rounded-xl bg-[var(--surface-subtle)] space-y-3.5">
+                  <div className="text-[15px] font-semibold text-[var(--ink-primary)]">
+                    Log fold round {session.handlingRounds.length + 1}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="text-[11px] text-stone-600 dark:text-stone-400 block mb-1">Technique</label>
+                      <label className="text-[13px] text-[var(--ink-muted)] block mb-1">Technique</label>
                       <select
                         value={roundType}
-                        onChange={(e) => setRoundType(e.target.value as any)}
-                        className="w-full px-2.5 py-1.5 border border-stone-300 dark:border-stone-700 rounded-lg text-xs bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100"
+                        onChange={(e) => setRoundType(e.target.value as 'Stretch and Fold' | 'Coil Fold')}
+                        className="w-full h-10 px-3 border border-[var(--border-hairline)] rounded-xl text-[15px] bg-[var(--surface-card)] text-[var(--ink-primary)]"
                       >
-                        <option value="Stretch and Fold">Stretch and Fold</option>
-                        <option value="Coil Fold">Coil Fold</option>
+                        <option value="Stretch and Fold">Stretch and fold</option>
+                        <option value="Coil Fold">Coil fold</option>
                       </select>
                     </div>
                     <div>
-                      <label className="text-[11px] text-stone-600 dark:text-stone-400 block mb-1">
-                        Probe Temp ({tempUnit === 'F' ? '°F' : '°C'})
+                      <label className="text-[13px] text-[var(--ink-muted)] block mb-1">
+                        Probe temp (°{tempUnit})
                       </label>
                       <Input
                         type="number"
@@ -518,154 +415,98 @@ export function ActiveTrackerTab({
                           const val = parseFloat(e.target.value) || 0;
                           setRoundTempF(tempUnit === 'F' ? val : Math.round(val * 1.8 + 32));
                         }}
-                        className="text-xs font-mono h-8 bg-white dark:bg-stone-900"
+                        className="tabular-nums"
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] text-stone-600 dark:text-stone-400 block mb-1">Optional Notes</label>
+                      <label className="text-[13px] text-[var(--ink-muted)] block mb-1">Notes</label>
                       <Input
                         type="text"
-                        placeholder="e.g. good tension, extensible"
+                        placeholder="Tension, feel"
                         value={roundNote}
                         onChange={(e) => setRoundNote(e.target.value)}
-                        className="text-xs h-8 bg-white dark:bg-stone-900"
                       />
                     </div>
                   </div>
+                  <Button type="button" variant="secondary" onClick={handleAddFoldRound} className="bg-[var(--surface-card)]">
+                    <Plus className="w-4 h-4" />
+                    Record round and start 30m timer
+                  </Button>
+                </div>
 
-                  <div className="flex items-center justify-between pt-1">
+                <div className="flex justify-between pt-3 border-t border-[var(--border-hairline)]">
+                  <Button type="button" variant="ghost" onClick={() => setCurrentStep(1)}>
+                    <ChevronLeft className="w-4 h-4" /> Back
+                  </Button>
+                  <Button type="button" onClick={() => setCurrentStep(3)}>
+                    Set temperature cutoff
+                    <ChevronRight className="w-4 h-4" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {currentStep === 3 && (
+            <Card>
+              <CardContent className="p-5 sm:p-6 space-y-5">
+                <div>
+                  <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                    3. Measure dough temperature and lock cutoff
+                  </h2>
+                  <p className="text-[15px] text-[var(--ink-muted)] mt-1">
+                    Immediately after your last fold, probe the center of the dough.
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-[var(--border-hairline)]">
+                  <span className="text-[15px] font-semibold text-[var(--ink-primary)]">Center dough temperature</span>
+                  <div className="flex items-center gap-2">
                     <Button
                       type="button"
-                      variant="amber"
-                      size="sm"
-                      onClick={handleAddFoldRound}
-                      className="gap-1.5 text-xs font-semibold"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => handleUpdateDoughTemp(Math.max(60, session.endingDoughTemp - 1))}
+                      aria-label="Decrease dough temperature"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </Button>
+                    <div className="min-w-[110px] text-center font-display text-[24px] font-bold tabular-nums text-[var(--ink-primary)]">
+                      {tempUnit === 'F' ? `${session.endingDoughTemp}°F` : `${fahrenheitToCelsius(session.endingDoughTemp)}°C`}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => handleUpdateDoughTemp(Math.min(86, session.endingDoughTemp + 1))}
+                      aria-label="Increase dough temperature"
                     >
                       <Plus className="w-4 h-4" />
-                      Record Round & Start 30m Timer
                     </Button>
-                    <span className="text-[11px] text-stone-500 dark:text-stone-400">Autostarts 30m rest</span>
                   </div>
                 </div>
 
-                <div className="flex justify-between pt-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setCurrentStep(1)}
-                  >
-                    ← Back to Step 1
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="default"
-                    onClick={() => setCurrentStep(3)}
-                    className="gap-2"
-                  >
-                    Done with Folds: Step 3 (Set Cutoff)
-                    <ChevronRight className="w-4 h-4" />
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* STEP 3: DOUGH TEMPERATURE & SET TARGET % RISE */}
-          {currentStep === 3 && (
-            <Card className="border-stone-200 dark:border-stone-800 shadow-sm">
-              <CardHeader className="p-6 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 font-bold font-mono text-lg">
-                    3
+                <div className="grid grid-cols-2 divide-x divide-[var(--border-hairline)] py-4 rounded-xl bg-[var(--surface-subtle)] text-center tabular-nums">
+                  <div>
+                    <div className="text-[13px] text-[var(--ink-muted)]">Target rise</div>
+                    <div className="font-display text-[24px] font-bold text-[var(--ink-primary)]">+{session.targetRisePercent}%</div>
                   </div>
                   <div>
-                    <CardTitle className="text-lg font-bold text-stone-900 dark:text-white">
-                      Step 3: Measure Final Dough Temperature & Set Target
-                    </CardTitle>
-                    <CardDescription className="text-xs text-stone-500 dark:text-stone-400">
-                      Immediately after your last fold, insert probe thermometer into dough center.
-                    </CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
-
-              <CardContent className="p-6 pt-0 space-y-5">
-                <div className="p-5 bg-gradient-to-br from-amber-50 to-stone-50 dark:from-amber-950/20 dark:to-stone-800/40 rounded-2xl border border-amber-200/80 dark:border-amber-800/40 space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <span className="text-xs font-semibold text-stone-700 dark:text-stone-300 uppercase">
-                      Center Dough Probe Temperature:
-                    </span>
-                    <div className="flex items-center gap-2 self-start sm:self-auto">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => handleUpdateDoughTemp(Math.max(60, session.endingDoughTemp - 1))}
-                        className="w-10 h-10 shrink-0"
-                        aria-label="Decrease dough temperature"
-                      >
-                        <Minus className="w-4 h-4" />
-                      </Button>
-                      <div className="flex items-center justify-center bg-white dark:bg-stone-900 px-3.5 py-1.5 border border-stone-300 dark:border-stone-700 rounded-xl shadow-sm min-w-[120px]">
-                        <span className="font-mono font-black text-2xl text-amber-800 dark:text-amber-400">
-                          {tempUnit === 'F' ? session.endingDoughTemp : fahrenheitToCelsius(session.endingDoughTemp)}
-                        </span>
-                        <span className="text-sm font-bold text-stone-600 dark:text-stone-300 ml-1">°{tempUnit}</span>
-                        <span className="text-[11px] text-stone-400 dark:text-stone-500 font-mono ml-1.5">
-                          ({tempUnit === 'F' ? `${fahrenheitToCelsius(session.endingDoughTemp)}°C` : `${session.endingDoughTemp}°F`})
-                        </span>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => handleUpdateDoughTemp(Math.min(86, session.endingDoughTemp + 1))}
-                        className="w-10 h-10 shrink-0"
-                        aria-label="Increase dough temperature"
-                      >
-                        <Plus className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4 pt-2">
-                    <div className="p-3.5 bg-white dark:bg-stone-800/80 rounded-xl border border-stone-200 dark:border-stone-700 text-center">
-                      <div className="text-[11px] text-stone-500 dark:text-stone-400 uppercase">Table Target Rise</div>
-                      <div className="font-mono text-3xl font-black text-amber-600 dark:text-amber-400 mt-0.5">
-                        +{session.targetRisePercent}%
-                      </div>
-                    </div>
-                    <div className="p-3.5 bg-white dark:bg-stone-800/80 rounded-xl border border-stone-200 dark:border-stone-700 text-center">
-                      <div className="text-[11px] text-stone-500 dark:text-stone-400 uppercase">Vessel Cutoff Mark</div>
-                      <div className="font-mono text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
-                        {session.targetVolumeMl} mL
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="text-xs text-stone-600 dark:text-stone-300 bg-white/80 dark:bg-stone-800/80 p-3 rounded-xl border border-stone-200 dark:border-stone-700 leading-relaxed">
-                    Mark container with tape or dry-erase marker at exactly{' '}
-                    <strong className="text-emerald-700 dark:text-emerald-400 font-mono font-bold">{session.targetVolumeMl} mL</strong>.
+                    <div className="text-[13px] text-[var(--ink-muted)]">Vessel cutoff mark</div>
+                    <div className="font-display text-[24px] font-bold text-[var(--ink-primary)]">{session.targetVolumeMl} mL</div>
                   </div>
                 </div>
 
-                <div className="flex justify-between pt-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setCurrentStep(2)}
-                  >
-                    ← Back to Step 2
+                <p className="text-[15px] text-[var(--ink-secondary)]">
+                  Mark your container with tape or a dry-erase line at <strong className="tabular-nums">{session.targetVolumeMl} mL</strong>.
+                </p>
+
+                <div className="flex justify-between pt-3 border-t border-[var(--border-hairline)]">
+                  <Button type="button" variant="ghost" onClick={() => setCurrentStep(2)}>
+                    <ChevronLeft className="w-4 h-4" /> Back
                   </Button>
-                  <Button
-                    type="button"
-                    variant="default"
-                    onClick={() => setCurrentStep(4)}
-                    className="gap-2"
-                  >
-                    Step 4: Monitor Rise & Volume
+                  <Button type="button" onClick={() => setCurrentStep(4)}>
+                    Monitor rise
                     <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>
@@ -673,114 +514,93 @@ export function ActiveTrackerTab({
             </Card>
           )}
 
-          {/* STEP 4: MONITOR THE RISE AND DOUGH TEMPERATURE */}
           {currentStep === 4 && (
-            <Card className="border-stone-200 dark:border-stone-800 shadow-sm">
-              <CardHeader className="p-6 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 font-bold font-mono text-lg">
-                    4
+            <Card>
+              <CardContent className="p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                      4. Watch the rise and check dome midpoint
+                    </h2>
+                    <p className="text-[15px] text-[var(--ink-muted)] mt-1">
+                      Watch the dough, not the clock. Bulk ends when volume reaches {session.targetVolumeMl} mL.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenBulkOMatic}
+                    className="text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] underline-offset-4 hover:underline cursor-pointer"
+                  >
+                    Open 9-sign readiness check ›
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--border-hairline)]">
+                  <div>
+                    <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
+                      Low point at wall (mL)
+                    </label>
+                    <Input
+                      type="number"
+                      value={domeLow}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value) || 0;
+                        setDomeLow(val);
+                        setCurrentCheckVolume(calculateDomeVolume(val, domeHigh));
+                      }}
+                      className="tabular-nums"
+                    />
                   </div>
                   <div>
-                    <CardTitle className="text-lg font-bold text-stone-900 dark:text-white">
-                      Step 4: Monitor the Rise & Watch the Dough
-                    </CardTitle>
-                    <CardDescription className="text-xs text-stone-500 dark:text-stone-400">
-                      Ignore the clock! When dough reaches target volume, bulk fermentation is complete.
-                    </CardDescription>
+                    <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
+                      High point at dome apex (mL)
+                    </label>
+                    <Input
+                      type="number"
+                      value={domeHigh}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value) || 0;
+                        setDomeHigh(val);
+                        setCurrentCheckVolume(calculateDomeVolume(domeLow, val));
+                      }}
+                      className="tabular-nums"
+                    />
                   </div>
                 </div>
-              </CardHeader>
 
-              <CardContent className="p-6 pt-0 space-y-5">
-                {/* Live Volume Checker & Dome Midpoint Calculator */}
-                <div className="p-4 bg-stone-50 dark:bg-stone-800/60 rounded-xl border border-stone-200 dark:border-stone-700 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">
-                      Live Volume Check ({session.startingVolumeMl} mL → Target: {session.targetVolumeMl} mL)
-                    </span>
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="sm"
-                      onClick={onOpenBulkOMatic}
-                      className="text-amber-700 dark:text-amber-400 p-0 h-auto font-semibold gap-1"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      Open 9-Criteria Bulk-O-Matic
-                    </Button>
+                <div className="p-4 rounded-xl bg-[var(--surface-subtle)] space-y-2.5 tabular-nums">
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-[13px] text-[var(--ink-muted)]">Calculated midpoint volume</span>
+                    <span className="font-display text-[20px] font-bold text-[var(--ink-primary)]">{currentCheckVolume} mL</span>
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    <div>
-                      <label className="text-[11px] text-stone-600 dark:text-stone-400 block mb-1">
-                        Low Point (where dough touches container wall):
-                      </label>
-                      <Input
-                        type="number"
-                        value={domeLow}
-                        onChange={(e) => {
-                          const val = parseInt(e.target.value) || 0;
-                          setDomeLow(val);
-                          const avg = calculateDomeVolume(val, domeHigh);
-                          setCurrentCheckVolume(avg);
-                        }}
-                        className="font-mono text-sm bg-white dark:bg-stone-900"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[11px] text-stone-600 dark:text-stone-400 block mb-1">
-                        High Point (center dome apex):
-                      </label>
-                      <Input
-                        type="number"
-                        value={domeHigh}
-                        onChange={(e) => {
-                          const val = parseInt(e.target.value) || 0;
-                          setDomeHigh(val);
-                          const avg = calculateDomeVolume(domeLow, val);
-                          setCurrentCheckVolume(avg);
-                        }}
-                        className="font-mono text-sm bg-white dark:bg-stone-900"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="p-3 bg-white dark:bg-stone-900 rounded-lg border border-stone-200 dark:border-stone-700 flex items-center justify-between text-xs font-mono">
-                    <span className="text-stone-700 dark:text-stone-300">Calculated Midpoint Volume:</span>
-                    <span className="font-bold text-base text-stone-900 dark:text-stone-100">{currentCheckVolume} mL</span>
-                  </div>
-
-                  {/* Progress bar to cutoff */}
                   {session.targetVolumeMl > session.startingVolumeMl && (
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-[11px] text-stone-500 dark:text-stone-400">
-                        <span>Target: {session.targetVolumeMl} mL</span>
-                        <span>
-                          {Math.min(100, Math.round(((currentCheckVolume - session.startingVolumeMl) / (session.targetVolumeMl - session.startingVolumeMl)) * 100))}%
-                        </span>
-                      </div>
+                    <>
                       <Progress
-                        value={Math.min(100, Math.max(0, ((currentCheckVolume - session.startingVolumeMl) / (session.targetVolumeMl - session.startingVolumeMl)) * 100))}
-                        className="h-2.5 bg-stone-200 dark:bg-stone-700"
-                        indicatorClassName="bg-amber-600"
+                        value={Math.min(
+                          100,
+                          Math.max(
+                            0,
+                            ((currentCheckVolume - session.startingVolumeMl) /
+                              (session.targetVolumeMl - session.startingVolumeMl)) *
+                              100
+                          )
+                        )}
+                        className="h-2"
                       />
-                    </div>
+                      <div className="flex justify-between text-[13px] text-[var(--ink-muted)]">
+                        <span>Start {session.startingVolumeMl} mL</span>
+                        <span>Target {session.targetVolumeMl} mL</span>
+                      </div>
+                    </>
                   )}
                 </div>
 
-                <div className="flex justify-between pt-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setCurrentStep(3)}
-                  >
-                    ← Back to Step 3
+                <div className="flex justify-between pt-3 border-t border-[var(--border-hairline)]">
+                  <Button type="button" variant="ghost" onClick={() => setCurrentStep(3)}>
+                    <ChevronLeft className="w-4 h-4" /> Back
                   </Button>
                   <Button
                     type="button"
-                    variant="emerald"
                     onClick={() => {
                       const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
                       setSession((prev) => ({
@@ -790,76 +610,46 @@ export function ActiveTrackerTab({
                       }));
                       setCurrentStep(5);
                     }}
-                    className="gap-2 shadow-sm font-semibold"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    Target Hit! Proceed to Step 5: Shape
+                    Cut off bulk and shape
                   </Button>
                 </div>
               </CardContent>
             </Card>
           )}
 
-          {/* STEP 5: DIVIDE & PRESHAPE */}
           {currentStep === 5 && (
-            <Card className="border-stone-200 dark:border-stone-800 shadow-sm">
-              <CardHeader className="p-6 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 font-bold font-mono text-lg">
-                    5
-                  </div>
-                  <div>
-                    <CardTitle className="text-lg font-bold text-stone-900 dark:text-white">
-                      Step 5: Cut Off Bulk Fermentation & Shape
-                    </CardTitle>
-                    <CardDescription className="text-xs text-stone-500 dark:text-stone-400">
-                      Bulk ended at {session.bulkEndTime || 'now'}. Preshape, rest 25–30 min on bench, then final shape.
-                    </CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
-
-              <CardContent className="p-6 pt-0 space-y-5">
-                <div className="p-4 bg-amber-50 dark:bg-amber-950/20 rounded-xl border border-amber-200 dark:border-amber-800/40 text-xs text-amber-900 dark:text-amber-200 space-y-2">
-                  <div className="font-semibold text-amber-900 dark:text-amber-300">Preshape & Bench Rest Checklist:</div>
-                  <ul className="list-disc list-inside space-y-1 text-stone-700 dark:text-stone-300">
-                    <li>Gently tip dough onto lightly floured work surface without deflating</li>
-                    <li>Round lightly into loose boule / round</li>
-                    <li>Let rest uncovered on countertop for 25–30 minutes</li>
-                    <li>Perform final shaping (Batard or Boule) and place into floured banneton</li>
-                  </ul>
+            <Card>
+              <CardContent className="p-5 sm:p-6 space-y-5">
+                <div>
+                  <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                    5. Preshape and rest on the bench
+                  </h2>
+                  <p className="text-[15px] text-[var(--ink-muted)] mt-1">
+                    Bulk ended at {session.bulkEndTime || 'now'}. Preshape gently, rest 25-30 minutes uncovered, then shape.
+                  </p>
                 </div>
 
-                {/* Bench rest quick timer button */}
-                <div className="flex items-center justify-between p-3 bg-stone-50 dark:bg-stone-800/60 rounded-xl border border-stone-200 dark:border-stone-700">
-                  <span className="text-xs text-stone-700 dark:text-stone-300 font-medium">30-Minute Bench Rest Timer:</span>
-                  <Button
-                    type="button"
-                    variant="amber"
-                    size="sm"
-                    onClick={() => runtime.startTimer(30, 'Bench Rest')}
-                    className="font-semibold"
-                  >
-                    Start 30m Timer
+                <ul className="list-disc pl-5 space-y-1.5 text-[15px] text-[var(--ink-secondary)] max-w-[65ch]">
+                  <li>Tip dough onto a lightly floured surface without deflating.</li>
+                  <li>Round loosely into a boule and rest uncovered for 25-30 minutes.</li>
+                  <li>Perform final shaping and transfer into a floured banneton.</li>
+                </ul>
+
+                <div className="flex items-center justify-between gap-3 pt-4 border-t border-[var(--border-hairline)]">
+                  <span className="text-[15px] text-[var(--ink-secondary)]">Bench rest interval</span>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => runtime.startTimer(30, 'Bench rest')}>
+                    Start 30m timer
                   </Button>
                 </div>
 
-                <div className="flex justify-between pt-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setCurrentStep(4)}
-                  >
-                    ← Back to Step 4
+                <div className="flex justify-between pt-3 border-t border-[var(--border-hairline)]">
+                  <Button type="button" variant="ghost" onClick={() => setCurrentStep(4)}>
+                    <ChevronLeft className="w-4 h-4" /> Back
                   </Button>
-                  <Button
-                    type="button"
-                    variant="default"
-                    onClick={() => setCurrentStep(6)}
-                    className="gap-2"
-                  >
-                    Proceed to Step 6: Cold Retard
+                  <Button type="button" onClick={() => setCurrentStep(6)}>
+                    Continue to cold retard
                     <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>
@@ -867,93 +657,73 @@ export function ActiveTrackerTab({
             </Card>
           )}
 
-          {/* STEP 6: FINAL PROOF / COLD RETARD */}
           {currentStep === 6 && (
-            <Card className="border-stone-200 dark:border-stone-800 shadow-sm">
-              <CardHeader className="p-6 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-xl bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200 font-bold font-mono text-lg">
-                    6
-                  </div>
+            <Card>
+              <CardContent className="p-5 sm:p-6 space-y-5">
+                <div>
+                  <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                    6. Cold retard in the fridge
+                  </h2>
+                  <p className="text-[15px] text-[var(--ink-muted)] mt-1">
+                    Cover the banneton and chill 8-16 hours at 37-39°F (3-4°C).
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--border-hairline)]">
                   <div>
-                    <CardTitle className="text-lg font-bold text-stone-900 dark:text-white">
-                      Step 6: Final Proof / Cold Retard (8–16 Hours)
-                    </CardTitle>
-                    <CardDescription className="text-xs text-stone-500 dark:text-stone-400">
-                      Cover banneton with bag or shower cap and place in refrigerator (37–39°F / 3–4°C).
-                    </CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
-
-              <CardContent className="p-6 pt-0 space-y-5">
-                {/* Collapsible Cooling Curve Note */}
-                <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setShowCoolingCurve(!showCoolingCurve)}
-                    className="w-full p-3 flex items-center justify-between text-left bg-sky-50/70 dark:bg-sky-950/30 text-xs font-semibold text-sky-900 dark:text-sky-200 hover:bg-sky-100/60 dark:hover:bg-sky-900/40 cursor-pointer transition-colors"
-                  >
-                    <span className="flex items-center gap-1.5">
-                      <Snowflake className="w-4 h-4 text-sky-700 dark:text-sky-400" />
-                      Baker&apos;s Note: Why 8–16 Hours? (The Cooling Curve)
-                    </span>
-                    {showCoolingCurve ? <ChevronUp className="w-4 h-4 text-sky-600" /> : <ChevronDown className="w-4 h-4 text-sky-600" />}
-                  </button>
-                  {showCoolingCurve && (
-                    <div className="p-3.5 bg-sky-50/40 dark:bg-sky-950/20 text-xs text-stone-700 dark:text-stone-300 border-t border-sky-100 dark:border-sky-900/60 space-y-1.5 leading-relaxed">
-                      <p>
-                        Warm shaped dough takes <strong>8 to 10 hours</strong> to cool to 39°F (4°C) in the fridge.
-                        Once the core reaches 39°F, yeast fermentation halts, making 10h vs 14h proofing levels nearly identical.
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 bg-stone-50 dark:bg-stone-800/60 rounded-xl border border-stone-200 dark:border-stone-700">
-                    <label className="text-[11px] text-stone-500 dark:text-stone-400 block mb-1">Target Retard Duration</label>
+                    <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
+                      Retard duration (hours)
+                    </label>
                     <Input
                       type="number"
                       value={session.coldRetardHours || 14}
                       onChange={(e) => setSession((prev) => ({ ...prev, coldRetardHours: parseInt(e.target.value) || 12 }))}
-                      className="font-mono text-sm h-8 bg-white dark:bg-stone-900"
+                      className="tabular-nums"
                     />
-                    <span className="text-[10px] text-stone-400 mt-1 block">hours (typically 12–16)</span>
                   </div>
-
-                  <div className="p-3 bg-stone-50 dark:bg-stone-800/60 rounded-xl border border-stone-200 dark:border-stone-700">
-                    <label className="text-[11px] text-stone-500 dark:text-stone-400 block mb-1">Target Fridge Temp</label>
+                  <div>
+                    <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
+                      Fridge temperature (°{tempUnit})
+                    </label>
                     <Input
                       type="number"
                       step={tempUnit === 'F' ? 1 : 0.5}
-                      value={tempUnit === 'F' ? (session.fridgeTempF || 39) : fahrenheitToCelsius(session.fridgeTempF || 39)}
+                      value={tempUnit === 'F' ? session.fridgeTempF || 39 : fahrenheitToCelsius(session.fridgeTempF || 39)}
                       onChange={(e) => {
                         const val = parseFloat(e.target.value) || 4;
-                        setSession((prev) => ({ ...prev, fridgeTempF: tempUnit === 'F' ? Math.round(val) : Math.round(val * 1.8 + 32) }));
+                        setSession((prev) => ({
+                          ...prev,
+                          fridgeTempF: tempUnit === 'F' ? Math.round(val) : Math.round(val * 1.8 + 32),
+                        }));
                       }}
-                      className="font-mono text-sm h-8 bg-white dark:bg-stone-900"
+                      className="tabular-nums"
                     />
-                    <span className="text-[10px] text-stone-400 mt-1 block">{tempUnit === 'F' ? '°F (~4°C)' : '°C (~39°F)'}</span>
                   </div>
                 </div>
 
-                <div className="flex justify-between pt-2">
-                  <Button
+                <div>
+                  <button
                     type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setCurrentStep(5)}
+                    onClick={() => setShowCoolingCurve(!showCoolingCurve)}
+                    className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
                   >
-                    ← Back to Step 5
+                    <span>Why 8-16 hours works the same</span>
+                    {showCoolingCurve ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  </button>
+                  {showCoolingCurve && (
+                    <p className="mt-2 text-[15px] text-[var(--ink-secondary)] leading-relaxed max-w-[65ch]">
+                      Warm shaped dough takes 8 to 10 hours to cool to 39°F (4°C). Once the core reaches 39°F, yeast
+                      fermentation pauses, so 10 hours and 14 hours proof almost identically.
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex justify-between pt-3 border-t border-[var(--border-hairline)]">
+                  <Button type="button" variant="ghost" onClick={() => setCurrentStep(5)}>
+                    <ChevronLeft className="w-4 h-4" /> Back
                   </Button>
-                  <Button
-                    type="button"
-                    variant="default"
-                    onClick={() => setCurrentStep(7)}
-                    className="gap-2"
-                  >
-                    Ready to Bake: Step 7
+                  <Button type="button" onClick={() => setCurrentStep(7)}>
+                    Ready to bake
                     <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>
@@ -961,92 +731,54 @@ export function ActiveTrackerTab({
             </Card>
           )}
 
-          {/* STEP 7: SCORING & BAKING */}
           {currentStep === 7 && (
-            <Card className="border-stone-200 dark:border-stone-800 shadow-sm">
-              <CardHeader className="p-6 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-xl bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 font-bold font-mono text-lg">
-                    7
-                  </div>
-                  <div>
-                    <CardTitle className="text-lg font-bold text-stone-900 dark:text-white">
-                      Step 7: Scoring and Baking in Dutch Oven
-                    </CardTitle>
-                    <CardDescription className="text-xs text-stone-500 dark:text-stone-400">
-                      Bake cold straight from the fridge — do NOT bring dough to room temperature!
-                    </CardDescription>
-                  </div>
+            <Card>
+              <CardContent className="p-5 sm:p-6 space-y-5">
+                <div>
+                  <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                    7. Score and bake straight from the fridge
+                  </h2>
+                  <p className="text-[15px] text-[var(--ink-muted)] mt-1">
+                    Bake cold directly from the refrigerator. Do not let the dough warm up on the counter.
+                  </p>
                 </div>
-              </CardHeader>
 
-              <CardContent className="p-6 pt-0 space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="p-3 bg-stone-50 dark:bg-stone-800/60 rounded-xl border border-stone-200 dark:border-stone-700 text-center">
-                    <div className="text-[11px] text-stone-500 dark:text-stone-400 uppercase">Preheat Temp</div>
-                    <div className="font-mono text-xl font-bold text-stone-900 dark:text-stone-100 mt-1">500°F / 260°C</div>
-                    <div className="text-[10px] text-stone-400 mt-1">Preheat Dutch oven 30-45m</div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-hairline)] rounded-xl bg-[var(--surface-subtle)] text-center tabular-nums">
+                  <div className="p-4">
+                    <div className="text-[13px] text-[var(--ink-muted)]">Preheat Dutch oven</div>
+                    <div className="font-display text-[20px] font-bold text-[var(--ink-primary)] mt-0.5">500°F / 260°C</div>
+                    <div className="text-[13px] text-[var(--ink-muted)] mt-0.5">30-45 min</div>
                   </div>
-
-                  <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-xl border border-amber-200 dark:border-amber-800/50 text-center">
-                    <div className="text-[11px] text-amber-800 dark:text-amber-300 uppercase">Lid On (Steam)</div>
-                    <div className="font-mono text-xl font-bold text-amber-900 dark:text-amber-200 mt-1">450°F • 20 Min</div>
-                    <div className="text-[10px] text-amber-700 dark:text-amber-400 mt-1">Maximum oven spring & ear</div>
+                  <div className="p-4">
+                    <div className="text-[13px] text-[var(--ink-muted)]">Lid on (steam)</div>
+                    <div className="font-display text-[20px] font-bold text-[var(--ink-primary)] mt-0.5">450°F · 20 min</div>
+                    <div className="text-[13px] text-[var(--ink-muted)] mt-0.5">Oven spring</div>
                   </div>
-
-                  <div className="p-3 bg-amber-100/50 dark:bg-amber-900/30 rounded-xl border border-amber-300 dark:border-amber-800 text-center">
-                    <div className="text-[11px] text-amber-900 dark:text-amber-300 uppercase">Lid Off (Crust)</div>
-                    <div className="font-mono text-xl font-bold text-amber-950 dark:text-amber-100 mt-1">450°F • 20 Min</div>
-                    <div className="text-[10px] text-amber-800 dark:text-amber-400 mt-1">Deep mahogany color & blisters</div>
+                  <div className="p-4">
+                    <div className="text-[13px] text-[var(--ink-muted)]">Lid off (crust)</div>
+                    <div className="font-display text-[20px] font-bold text-[var(--ink-primary)] mt-0.5">450°F · 20 min</div>
+                    <div className="text-[13px] text-[var(--ink-muted)] mt-0.5">Deep mahogany crust</div>
                   </div>
                 </div>
 
-                <div className="p-3 bg-stone-100 dark:bg-stone-800/60 rounded-xl border border-stone-200 dark:border-stone-700 text-xs text-stone-700 dark:text-stone-300">
-                  <span className="font-semibold text-stone-900 dark:text-stone-100">Baking Timers: </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2">
-                    <Button
-                      type="button"
-                      variant="default"
-                      onClick={() => runtime.startTimer(20, 'Bake: Lid On (Steam)')}
-                      className="text-xs font-semibold"
-                    >
-                      Start 20m Lid On
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="amber"
-                      onClick={() => runtime.startTimer(20, 'Bake: Lid Off (Crust)')}
-                      className="text-xs font-semibold"
-                    >
-                      Start 20m Lid Off
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => runtime.startTimer(90, 'Cooling Time (Do Not Slice)')}
-                      className="text-xs font-semibold"
-                    >
-                      Start 90m Cool Down
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="flex justify-between pt-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setCurrentStep(6)}
-                  >
-                    ← Back to Step 6
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="secondary" size="sm" onClick={() => runtime.startTimer(20, 'Bake: lid on (steam)')}>
+                    Start 20m lid on
                   </Button>
-                  <Button
-                    type="button"
-                    variant="default"
-                    onClick={() => setCurrentStep(8)}
-                    className="gap-2"
-                  >
-                    Loaf Cooled: Step 8 Crumb Diagnosis
+                  <Button type="button" variant="secondary" size="sm" onClick={() => runtime.startTimer(20, 'Bake: lid off (crust)')}>
+                    Start 20m lid off
+                  </Button>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => runtime.startTimer(90, 'Cooling (wait before slicing)')}>
+                    Start 90m cooldown
+                  </Button>
+                </div>
+
+                <div className="flex justify-between pt-3 border-t border-[var(--border-hairline)]">
+                  <Button type="button" variant="ghost" onClick={() => setCurrentStep(6)}>
+                    <ChevronLeft className="w-4 h-4" /> Back
+                  </Button>
+                  <Button type="button" onClick={() => setCurrentStep(8)}>
+                    Read the crumb
                     <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>
@@ -1054,86 +786,62 @@ export function ActiveTrackerTab({
             </Card>
           )}
 
-          {/* STEP 8: CRUMB ASSESSMENT */}
           {currentStep === 8 && (
-            <Card className="border-stone-200 dark:border-stone-800 shadow-sm">
-              <CardHeader className="p-6 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 font-bold font-mono text-lg">
-                    8
-                  </div>
-                  <div>
-                    <CardTitle className="text-lg font-bold text-stone-900 dark:text-white">
-                      Step 8: Assess the Sliced Crumb
-                    </CardTitle>
-                    <CardDescription className="text-xs text-stone-500 dark:text-stone-400">
-                      Once loaf has cooled 90 minutes, slice through center and compare to diagnosis cards.
-                    </CardDescription>
-                  </div>
+            <Card>
+              <CardContent className="p-5 sm:p-6 space-y-5">
+                <div>
+                  <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                    8. Assess the cooled crumb
+                  </h2>
+                  <p className="text-[15px] text-[var(--ink-muted)] mt-1">
+                    Wait 90 minutes before slicing through the center, then select what matches your loaf.
+                  </p>
                 </div>
-              </CardHeader>
 
-              <CardContent className="p-6 pt-0 space-y-5">
-                {/* Diagnosis Selection Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="divide-y divide-[var(--border-hairline)] border-t border-b border-[var(--border-hairline)]">
                   {CRUMB_DIAGNOSIS_DATA.map((diag) => {
                     const isSelected = session.crumbOutcome === diag.status;
                     return (
-                      <div
+                      <button
                         key={diag.status}
-                        onClick={() => setSession((prev) => ({ ...prev, crumbOutcome: diag.status as any }))}
-                        className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                          isSelected
-                            ? diag.status === 'perfect'
-                              ? 'border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/40 shadow-md ring-1 ring-emerald-500'
-                              : diag.status === 'underproofed'
-                              ? 'border-amber-600 bg-amber-50/70 dark:bg-amber-950/40 shadow-md ring-1 ring-amber-500'
-                              : 'border-rose-600 bg-rose-50/70 dark:bg-rose-950/40 shadow-md ring-1 ring-rose-500'
-                            : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 hover:border-stone-300 dark:hover:border-stone-600'
+                        type="button"
+                        onClick={() =>
+                          setSession((prev) => ({ ...prev, crumbOutcome: diag.status as BakeSession['crumbOutcome'] }))
+                        }
+                        className={`w-full py-4 px-3 text-left flex items-start justify-between gap-3 cursor-pointer transition-[background-color] duration-150 ${
+                          isSelected ? 'bg-[var(--surface-subtle)]' : 'hover:bg-[var(--surface-subtle)]/50'
                         }`}
                       >
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="font-bold text-sm text-stone-900 dark:text-stone-100">{diag.label}</span>
-                          {isSelected && <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
+                        <div className="space-y-1">
+                          <div className="text-[15px] font-semibold text-[var(--ink-primary)]">{diag.label}</div>
+                          <p className="text-[13px] text-[var(--ink-muted)] leading-snug">{diag.rootCause}</p>
+                          <div className="text-[13px] font-medium text-[var(--ink-secondary)]">Remedy: {diag.remedy}</div>
                         </div>
-                        <p className="text-[11px] text-stone-600 dark:text-stone-400 mb-2 leading-tight">{diag.rootCause}</p>
-                        <div className="text-[11px] font-semibold text-stone-800 dark:text-stone-200">
-                          Remedy: {diag.remedy}
-                        </div>
-                      </div>
+                        {isSelected && <Check className="w-5 h-5 shrink-0 text-[var(--ink-primary)] mt-0.5" />}
+                      </button>
                     );
                   })}
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-stone-700 dark:text-stone-300 block mb-1">
-                    Crumb & Flavor Tasting Notes:
+                  <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
+                    Crumb and flavor notes
                   </label>
                   <textarea
                     rows={3}
                     value={session.crumbNotes || ''}
                     onChange={(e) => setSession((prev) => ({ ...prev, crumbNotes: e.target.value }))}
-                    placeholder="Note bubble size, softness, ear height, crust blister texture, sourness..."
-                    className="w-full px-3 py-2 border border-stone-300 dark:border-stone-700 rounded-xl text-xs bg-stone-50 dark:bg-stone-800 focus:bg-white dark:focus:bg-stone-900 text-stone-900 dark:text-stone-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    placeholder="Bubble structure, softness, ear height, crust blistering, acidity..."
+                    className="w-full px-3.5 py-2.5 border border-[var(--border-hairline)] rounded-xl text-[15px] bg-[var(--surface-card)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--border-strong)]"
                   />
                 </div>
 
-                <div className="flex justify-between pt-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setCurrentStep(7)}
-                  >
-                    ← Back to Step 7
+                <div className="flex justify-between pt-3 border-t border-[var(--border-hairline)]">
+                  <Button type="button" variant="ghost" onClick={() => setCurrentStep(7)}>
+                    <ChevronLeft className="w-4 h-4" /> Back
                   </Button>
-                  <Button
-                    type="button"
-                    variant="default"
-                    onClick={() => setCurrentStep(9)}
-                    className="gap-2"
-                  >
-                    Proceed to Step 9: Calibration
+                  <Button type="button" onClick={() => setCurrentStep(9)}>
+                    Calibrate next bake
                     <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>
@@ -1141,123 +849,102 @@ export function ActiveTrackerTab({
             </Card>
           )}
 
-          {/* STEP 9: CALIBRATION */}
           {currentStep === 9 && (
-            <Card className="border-stone-200 dark:border-stone-800 shadow-sm">
-              <CardHeader className="p-6 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold font-mono text-lg">
-                    9
-                  </div>
-                  <div>
-                    <CardTitle className="text-lg font-bold text-stone-900 dark:text-white">
-                      Step 9: Calibration for Your Next Bake
-                    </CardTitle>
-                    <CardDescription className="text-xs text-stone-500 dark:text-stone-400">
-                      The Two-Factor calibration rule: Repeat identical conditions, adjust only the % rise!
-                    </CardDescription>
-                  </div>
+            <Card>
+              <CardContent className="p-5 sm:p-6 space-y-5">
+                <div>
+                  <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                    9. Calibrate for your next bake
+                  </h2>
+                  <p className="text-[15px] text-[var(--ink-muted)] mt-1">
+                    Keep flour, water, and dough temperature identical and adjust only the target rise.
+                  </p>
                 </div>
-              </CardHeader>
 
-              <CardContent className="p-6 pt-0 space-y-5">
-                <div className="p-5 bg-gradient-to-br from-amber-50/60 via-stone-50 to-amber-100/30 dark:from-stone-900 dark:to-stone-800 text-stone-900 dark:text-stone-100 rounded-2xl border border-amber-200/80 dark:border-stone-700 space-y-4 shadow-sm dark:shadow-lg">
-                  <div className="text-xs font-mono text-amber-800 dark:text-amber-400 uppercase tracking-wide">
-                    Recommended Calibration for Next Bake
-                  </div>
+                <div className="p-5 rounded-xl bg-[var(--surface-subtle)] space-y-2">
+                  <div className="text-[13px] text-[var(--ink-muted)]">Recommended next target</div>
 
                   {session.crumbOutcome === 'underproofed' && (
-                    <div className="space-y-2">
-                      <div className="text-2xl font-black text-amber-700 dark:text-amber-400 font-mono">
-                        Target Rise: {session.targetRisePercent}% → {session.targetRisePercent + 10}% (+10%)
+                    <>
+                      <div className="font-display text-[24px] font-bold tabular-nums text-[var(--ink-primary)]">
+                        {session.targetRisePercent}% → {session.targetRisePercent + 10}% (+10%)
                       </div>
-                      <p className="text-xs text-stone-600 dark:text-stone-300">
-                        Because this loaf was slightly underproofed, increase target rise by 10% next time at {tempUnit === 'F' ? `${session.endingDoughTemp}°F` : `${fahrenheitToCelsius(session.endingDoughTemp)}°C`}. Keep all flour, water, and starter amounts identical!
+                      <p className="text-[15px] text-[var(--ink-secondary)] max-w-[60ch]">
+                        Raise your target rise by 10% next time at{' '}
+                        {tempUnit === 'F' ? `${session.endingDoughTemp}°F` : `${fahrenheitToCelsius(session.endingDoughTemp)}°C`}.
                       </p>
-                    </div>
+                    </>
                   )}
 
                   {session.crumbOutcome === 'overproofed' && (
-                    <div className="space-y-2">
-                      <div className="text-2xl font-black text-rose-700 dark:text-rose-400 font-mono">
-                        Target Rise: {session.targetRisePercent}% → {Math.max(20, session.targetRisePercent - 10)}% (-10%)
+                    <>
+                      <div className="font-display text-[24px] font-bold tabular-nums text-[var(--ink-primary)]">
+                        {session.targetRisePercent}% → {Math.max(20, session.targetRisePercent - 10)}% (-10%)
                       </div>
-                      <p className="text-xs text-stone-600 dark:text-stone-300">
-                        Because this loaf was slightly overproofed, decrease target rise by 10% next time at {tempUnit === 'F' ? `${session.endingDoughTemp}°F` : `${fahrenheitToCelsius(session.endingDoughTemp)}°C`}, and verify your refrigerator reaches 39°F (4°C).
+                      <p className="text-[15px] text-[var(--ink-secondary)] max-w-[60ch]">
+                        Lower your target rise by 10% next time at{' '}
+                        {tempUnit === 'F' ? `${session.endingDoughTemp}°F` : `${fahrenheitToCelsius(session.endingDoughTemp)}°C`}, and check
+                        that your fridge stays at 39°F (4°C).
                       </p>
-                    </div>
+                    </>
                   )}
 
                   {session.crumbOutcome === 'perfect' && (
-                    <div className="space-y-2">
-                      <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400 font-mono">
-                        Target Rise: {session.targetRisePercent}% (Locked In!)
+                    <>
+                      <div className="font-display text-[24px] font-bold tabular-nums text-[var(--ink-primary)]">
+                        {session.targetRisePercent}% (locked in)
                       </div>
-                      <p className="text-xs text-stone-600 dark:text-stone-300">
-                        Congratulations! You have found your fermentation sweet spot for this recipe and temperature. Once locked in, it never changes.
+                      <p className="text-[15px] text-[var(--ink-secondary)] max-w-[60ch]">
+                        You hit the sweet spot for this formula and temperature. Repeat the same target next time.
                       </p>
-                    </div>
+                    </>
                   )}
 
                   {!session.crumbOutcome && (
-                    <p className="text-xs text-stone-500 dark:text-stone-400">
-                      Select a crumb outcome in Step 8 to receive automatic calibration advice.
+                    <p className="text-[15px] text-[var(--ink-muted)]">
+                      Select a crumb outcome in step 8 to receive calibration advice.
                     </p>
                   )}
                 </div>
 
-                {/* Complete & Save to Log */}
-                <div className="flex items-center justify-between pt-4 border-t border-stone-200 dark:border-stone-800">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setCurrentStep(8)}
-                  >
-                    ← Back to Step 8
+                <div className="flex items-center justify-between pt-3 border-t border-[var(--border-hairline)]">
+                  <Button type="button" variant="ghost" onClick={() => setCurrentStep(8)}>
+                    <ChevronLeft className="w-4 h-4" /> Back
                   </Button>
                   <Button
                     type="button"
-                    variant="emerald"
+                    size="lg"
                     onClick={() => {
                       const completed = { ...session, status: 'completed' as const };
                       setSession(completed);
                       onSaveToLog(completed);
                     }}
-                    className="gap-2 shadow-md font-bold text-sm px-6 py-3 h-auto"
                   >
                     <Save className="w-4 h-4" />
-                    Save Bake to Baker's Notebook
+                    Save bake to log
                   </Button>
                 </div>
               </CardContent>
             </Card>
           )}
-
         </div>
 
-        {/* Right Column: Live Step Companion & Timers (Desktop) */}
-        <div className="hidden lg:block lg:col-span-4 space-y-5">
+        {/* Right: Desktop timer & principle note */}
+        <div className="hidden lg:block lg:col-span-4 space-y-4">
           {renderTimerCard()}
 
-          {/* Sourdough Journey Two-Factor Quick Reference Card */}
-          <Card className="bg-amber-50/60 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800/40 shadow-none">
-            <CardHeader className="p-5 pb-2">
-              <CardTitle className="font-serif font-bold text-sm text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-amber-700 dark:text-amber-400" />
-                The Sourdough Journey Secret
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-5 pt-0 space-y-3 text-xs text-amber-950 dark:text-amber-200">
-              <p className="leading-relaxed text-stone-700 dark:text-stone-300">
-                "Total fermentation equals bulk fermentation PLUS cold retard fermentation. Warm dough ferments quickly in bulk and keeps fermenting for 8-10 hours in the fridge. That is why warm dough needs to be cut off earlier (30-40% rise) than cool dough (75-100% rise)."
-              </p>
-              <div className="font-semibold text-stone-800 dark:text-stone-400 text-[11px] border-t border-amber-200 dark:border-amber-800/40 pt-2">
-                — Tom Cucuzza, The Sourdough Journey (2024)
-              </div>
-            </CardContent>
+          <Card className="p-5 space-y-2.5">
+            <h3 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+              Why warm dough stops early
+            </h3>
+            <p className="text-[15px] text-[var(--ink-secondary)] leading-relaxed">
+              Total fermentation equals bulk fermentation plus cold retard fermentation. Warm dough keeps fermenting for
+              8-10 hours while chilling in the fridge, so it stops at 30-40% rise instead of 75-100%.
+            </p>
+            <div className="text-[13px] text-[var(--ink-muted)] pt-2 border-t border-[var(--border-hairline)]">
+              Tom Cucuzza, The Sourdough Journey (2024)
+            </div>
           </Card>
-
         </div>
       </div>
     </div>

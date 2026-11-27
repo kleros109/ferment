@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Save,
   Clock,
-  Sparkles,
   Check,
 } from 'lucide-react';
 import { BakeSession, BulkFoldRound, TempUnit } from '../types';
@@ -18,28 +17,25 @@ import { elapsedSinceMix, formatClockTime, formatDuration, formatElapsed } from 
 import { CRUMB_DIAGNOSIS_DATA } from '../data/sourdoughData';
 import { BakeRuntimeController, BAKE_STEPS, TOTAL_STEPS } from '../hooks/useBakeRuntime';
 import { Button } from './ui/button';
-import { Badge } from './ui/badge';
 import { Progress } from './ui/progress';
 import { Slider } from './ui/slider';
+import { SegmentedControl } from './ui/segmented-control';
 import { cn } from '../lib/utils';
 
 /**
- * One-screen bake surface for the phone.
+ * One-screen bake surface for the counter.
  *
- * Mid-bake the baker is at the counter with dough on their hands: the screen
- * has to answer "what now, how long have I got, what are my targets" at a
- * glance and take one big tap. Every control here is a button or a slider -
- * no text or number inputs - because index.html sets user-scalable=no, so a
- * focused input below 16px font size triggers iOS auto-zoom and breaks
- * counter use. Nothing on the common path requires the software keyboard.
- *
- * All measurements write straight to the persisted session, so a reload or a
- * re-open from the home screen restores them along with the step and timer.
+ * Every control here is a button, segmented radio, or range slider (never text
+ * or number inputs) because index.html sets user-scalable=no, so a focused
+ * input below 16px triggers iOS auto-zoom. Nothing on the common path needs the
+ * software keyboard.
  */
 
 const VOLUME_STEP_ML = 25;
 const TEMP_MIN_F = 60;
 const TEMP_MAX_F = 86;
+
+type BakeTimerPreset = 'lid-on' | 'lid-off' | 'cooldown';
 
 interface NowScreenProps {
   session: BakeSession;
@@ -63,11 +59,9 @@ export function NowScreen({
   onStartNewBake,
 }: NowScreenProps) {
   const [foldType, setFoldType] = useState<BulkFoldRound['type']>('Stretch and Fold');
+  const [bakePreset, setBakePreset] = useState<BakeTimerPreset>('lid-on');
   const inProgress = session.status === 'in_progress';
 
-  // The 'since mix' readout is computed from the wall clock at render time,
-  // so it needs its own heartbeat whenever the interval timer is not
-  // providing one.
   const [, setElapsedTick] = useState(0);
   useEffect(() => {
     if (!inProgress || runtime.timerRunning) return;
@@ -87,11 +81,6 @@ export function NowScreen({
   const showTemp = (fahrenheit: number) =>
     tempUnit === 'F' ? `${Math.round(fahrenheit)}°F` : `${fahrenheitToCelsius(fahrenheit)}°C`;
 
-  /**
-   * Measurement writes take a value or an updater and always resolve against
-   * the persisted session, never a render closure, so fast repeated taps on a
-   * +/− button each land instead of overwriting one another.
-   */
   type Measurement = number | ((current: number) => number);
 
   const setStartingVolume = (next: Measurement) => {
@@ -105,10 +94,12 @@ export function NowScreen({
     });
   };
 
-  /** Dough temperature is the first factor: it sets the target rise and the cutoff mark. */
   const applyDoughTemp = (next: Measurement) => {
     setSession((prev) => {
-      const clamped = Math.min(TEMP_MAX_F, Math.max(TEMP_MIN_F, Math.round(typeof next === 'function' ? next(prev.endingDoughTemp) : next)));
+      const clamped = Math.min(
+        TEMP_MAX_F,
+        Math.max(TEMP_MIN_F, Math.round(typeof next === 'function' ? next(prev.endingDoughTemp) : next))
+      );
       const guide = getGuideForTemperature(clamped);
       return {
         ...prev,
@@ -145,7 +136,7 @@ export function NowScreen({
       doughTemp: session.endingDoughTemp,
     };
     setSession((prev) => ({ ...prev, handlingRounds: [...prev.handlingRounds, round] }));
-    runtime.startTimer(30, `Round ${roundNumber + 1} Fold`);
+    runtime.startTimer(30, `Round ${roundNumber + 1} fold`);
   };
 
   const commitTargetHit = () => {
@@ -165,17 +156,19 @@ export function NowScreen({
 
   if (!inProgress) {
     return (
-      <div className="max-w-md mx-auto pt-8 px-1 text-center space-y-4">
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
-          <Clock className="w-7 h-7 text-amber-700 dark:text-amber-400" />
+      <div className="max-w-md mx-auto py-12 text-center space-y-5">
+        <div className="w-12 h-12 mx-auto rounded-2xl bg-[var(--surface-subtle)] flex items-center justify-center text-[var(--ink-primary)]">
+          <Clock className="w-6 h-6" />
         </div>
-        <div className="space-y-1.5">
-          <h1 className="font-serif text-xl font-bold text-stone-900 dark:text-stone-50">No bake in progress</h1>
-          <p className="text-sm text-stone-500 dark:text-stone-400 leading-relaxed">
-            Start one from Plan.
+        <div className="space-y-2">
+          <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[var(--ink-primary)]">
+            No bake in progress
+          </h1>
+          <p className="text-[15px] text-[var(--ink-muted)] max-w-[40ch] mx-auto">
+            Set your dough temperature and timing on Plan, then start a bake to track folds, rise, and timers here.
           </p>
         </div>
-        <Button size="lg" className="w-full h-14 text-base font-bold" onClick={onStartNewBake}>
+        <Button type="button" size="lg" className="w-full" onClick={onStartNewBake}>
           Plan a bake
         </Button>
       </div>
@@ -184,131 +177,125 @@ export function NowScreen({
 
   const nextEvent =
     step === 1
-      ? `Mark the starting line at ${startVolumeMl} mL`
+      ? `Mark starting line at ${startVolumeMl} mL`
       : step === 2
-        ? `Fold round ${session.handlingRounds.length + 1} - every 30 min`
+        ? `Fold round ${session.handlingRounds.length + 1}, every 30 min`
         : step === 3
-          ? 'Probe the dough centre temperature'
+          ? 'Probe the center dough temperature'
           : step === 4
-            ? `Check the rise against ${cutoffMl} mL`
+            ? `Watch rise toward ${cutoffMl} mL`
             : step === 5
-              ? 'Preshape, then 25-30 min bench rest'
+              ? 'Preshape, then rest 25-30 min on bench'
               : step === 6
-                ? `Into the fridge for ${session.coldRetardHours || 14} hours`
+                ? `Cold retard for ${session.coldRetardHours || 14} hours`
                 : step === 7
-                  ? 'Lid on, 20 min at 450°F'
+                  ? `Bake at ${showTemp(session.bakeTempF || 450)}`
                   : step === 8
-                    ? 'Slice the cooled loaf and judge the crumb'
-                    : 'Save the bake to the notebook';
+                    ? 'Slice the cooled loaf and read the crumb'
+                    : 'Save the bake to your log';
 
   const elapsedLabel = (() => {
     const elapsedMs = elapsedSinceMix(session.date, session.mixTime);
     return elapsedMs === null ? null : formatElapsed(elapsedMs);
   })();
 
+  const lidOnMin = session.lidOnMinutes || 20;
+  const lidOffMin = session.lidOffMinutes || 20;
+
+  const startSelectedBakeTimer = () => {
+    if (bakePreset === 'lid-on') {
+      runtime.startTimer(lidOnMin, 'Bake: lid on (steam)');
+    } else if (bakePreset === 'lid-off') {
+      runtime.startTimer(lidOffMin, 'Bake: lid off (crust)');
+    } else {
+      runtime.startTimer(90, 'Cooling (wait before slicing)');
+    }
+  };
+
   return (
-    <div className="max-w-md mx-auto space-y-3 pb-1">
-      {/* Step identity */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="shrink-0 w-7 h-7 rounded-lg bg-amber-600 text-white dark:text-stone-950 font-mono font-bold text-sm flex items-center justify-center">
-              {step}
-            </span>
-            <div className="min-w-0">
-              <div className="font-serif font-bold text-base leading-tight text-stone-900 dark:text-stone-50 truncate">
-                {BAKE_STEPS[step - 1].title}
-              </div>
-              {elapsedLabel && (
-                <div className="text-[11px] text-stone-500 dark:text-stone-400 font-mono">
-                  Step {step} of {TOTAL_STEPS} · {elapsedLabel} since mix
-                </div>
-              )}
-            </div>
+    <div className="max-w-lg mx-auto space-y-4">
+      {/* Step header */}
+      <div className="space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-[-0.03em] leading-tight text-[var(--ink-primary)]">
+              {BAKE_STEPS[step - 1].title}
+            </h1>
+            <p className="text-[13px] text-[var(--ink-muted)] tabular-nums mt-0.5">
+              Step {step} of {TOTAL_STEPS}
+              {elapsedLabel ? ` · ${elapsedLabel} since mix` : ''}
+            </p>
           </div>
-          {onOpenCheck && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onOpenCheck}
-              className="shrink-0 h-11 px-2 text-[11px] font-semibold text-amber-700 dark:text-amber-400"
+
+          <div className="flex items-center gap-3 shrink-0 pt-1">
+            {onOpenCheck && (
+              <button
+                type="button"
+                onClick={onOpenCheck}
+                className="text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors duration-150 cursor-pointer py-1"
+              >
+                Ready?
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenSteps}
+              className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors duration-150 cursor-pointer py-1"
             >
-              Ready?
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onOpenSteps}
-            className="shrink-0 h-11 px-2 text-[11px] font-semibold text-amber-700 dark:text-amber-400"
-          >
-            All steps
-            <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
-          </Button>
+              All steps
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
-        <Progress
-          value={(step / TOTAL_STEPS) * 100}
-          className="h-1.5 bg-stone-200 dark:bg-stone-800 border-0"
-          indicatorClassName="bg-gradient-to-r from-amber-500 to-emerald-400"
-        />
+        <Progress value={(step / TOTAL_STEPS) * 100} className="h-1.5" />
       </div>
 
-      {/* What is next, and how long until it is due */}
-      <section className="rounded-2xl border border-amber-300/70 dark:border-stone-800 bg-white dark:bg-stone-900 shadow-sm overflow-hidden">
-        <div className="px-4 pt-3.5 pb-3 space-y-2.5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[10px] font-bold uppercase tracking-widest text-amber-700 dark:text-amber-400">
-                Next
-              </div>
-              <div className="font-serif text-base font-bold leading-snug text-stone-900 dark:text-stone-50">
-                {nextEvent}
-              </div>
-            </div>
-            <Badge
-              variant="outline"
-              className="shrink-0 max-w-[122px] truncate text-[10px] font-mono text-stone-500 dark:text-stone-400"
-            >
-              {runtime.timerLabel}
-            </Badge>
-          </div>
-
-          <div className="text-center py-0.5">
-            <div
-              className={cn(
-                'font-mono font-black tabular-nums leading-none tracking-tight text-5xl',
-                runtime.isDue ? 'text-rose-600 dark:text-rose-400' : 'text-stone-900 dark:text-amber-300'
-              )}
-            >
-              {runtime.isDue ? 'DUE' : runtime.remainingLabel}
-            </div>
-            <div className="text-[11px] font-mono text-stone-500 dark:text-stone-400 mt-2">
-              {runtime.isDue
-                ? `${runtime.timerLabel} is due now`
-                : runtime.timerRunning && runtime.timerEndsAt !== null
-                  ? `Due at ${formatClockTime(runtime.timerEndsAt)}`
-                  : `Paused at ${formatDuration(runtime.remainingMs)}`}
-            </div>
-          </div>
+      {/* Timer & next action */}
+      <section className="rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-card)] p-5 space-y-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] leading-snug text-[var(--ink-primary)]">
+            {nextEvent}
+          </h2>
+          <span className="shrink-0 text-[13px] text-[var(--ink-muted)] tabular-nums">
+            {runtime.timerLabel}
+          </span>
         </div>
 
-        <div className="grid grid-cols-[1fr_auto] gap-2 px-3 pb-3">
+        <div className="text-center py-2">
+          <div
+            className={cn(
+              'font-display font-bold tabular-nums leading-none tracking-[-0.04em] text-[52px] text-[var(--ink-primary)]',
+              runtime.isDue && 'underline decoration-2 underline-offset-8'
+            )}
+          >
+            {runtime.isDue ? 'Due now' : runtime.remainingLabel}
+          </div>
+          <p className="text-[13px] text-[var(--ink-muted)] tabular-nums mt-2">
+            {runtime.isDue
+              ? `${runtime.timerLabel} is ready`
+              : runtime.timerRunning && runtime.timerEndsAt !== null
+                ? `Due at ${formatClockTime(runtime.timerEndsAt)}`
+                : `Paused at ${formatDuration(runtime.remainingMs)}`}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-[1fr_auto] gap-2">
           <Button
             type="button"
             size="lg"
-            variant={runtime.timerRunning ? 'amber' : 'emerald'}
-            className="h-12 text-sm font-bold"
+            variant={runtime.timerRunning ? 'secondary' : 'default'}
+            className="h-12"
             onClick={runtime.toggleTimer}
           >
             {runtime.timerRunning ? (
               <>
                 <Pause className="w-4 h-4" />
-                Pause
+                Pause timer
               </>
             ) : (
               <>
                 <Play className="w-4 h-4" />
-                {runtime.remainingMs > 0 && runtime.remainingMs < runtime.timerDurationMs ? 'Resume' : 'Start'}
+                {runtime.remainingMs > 0 && runtime.remainingMs < runtime.timerDurationMs ? 'Resume timer' : 'Start timer'}
               </>
             )}
           </Button>
@@ -318,41 +305,37 @@ export function NowScreen({
             variant="outline"
             onClick={runtime.resetTimer}
             aria-label="Reset interval timer"
-            className="text-stone-600 dark:text-stone-300"
+            className="h-12 w-12"
           >
             <RotateCcw className="w-4 h-4" />
           </Button>
         </div>
+
+        {/* Glanceable targets integrated cleanly via top hairline */}
+        <div className="grid grid-cols-3 divide-x divide-[var(--border-hairline)] pt-4 border-t border-[var(--border-hairline)] text-center tabular-nums">
+          <div>
+            <div className="text-[13px] text-[var(--ink-muted)]">Dough</div>
+            <div className="text-[20px] font-display font-bold text-[var(--ink-primary)]">{showTemp(session.endingDoughTemp)}</div>
+          </div>
+          <div>
+            <div className="text-[13px] text-[var(--ink-muted)]">Target rise</div>
+            <div className="text-[20px] font-display font-bold text-[var(--ink-primary)]">+{session.targetRisePercent}%</div>
+          </div>
+          <div>
+            <div className="text-[13px] text-[var(--ink-muted)]">Cutoff</div>
+            <div className="text-[20px] font-display font-bold text-[var(--ink-primary)]">{cutoffMl} mL</div>
+          </div>
+        </div>
       </section>
 
-      {/* Targets stay glanceable while a measurement is being logged */}
-      <div className="grid grid-cols-3 divide-x divide-stone-200 dark:divide-stone-800 rounded-2xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/80 py-2.5 text-center font-mono">
-        <div>
-          <div className="text-[9px] uppercase tracking-tight text-stone-500 dark:text-stone-400">Dough</div>
-          <div className="text-base font-bold text-amber-700 dark:text-amber-400">{showTemp(session.endingDoughTemp)}</div>
-        </div>
-        <div>
-          <div className="text-[9px] uppercase tracking-tight text-stone-500 dark:text-stone-400">Target Rise</div>
-          <div className="text-base font-bold text-amber-700 dark:text-amber-400">+{session.targetRisePercent}%</div>
-        </div>
-        <div>
-          <div className="text-[9px] uppercase tracking-tight text-stone-500 dark:text-stone-400">Cutoff</div>
-          <div className="text-base font-bold text-emerald-700 dark:text-emerald-400">{cutoffMl} mL</div>
-        </div>
-      </div>
-
-      {/* The one action that logs a measurement for this step */}
-      <section className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 shadow-sm p-3.5 space-y-3">
-        <div className="text-[10px] font-bold uppercase tracking-widest text-stone-500 dark:text-stone-400">
-          Log measurement
-        </div>
-
+      {/* Active step control */}
+      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] p-5 space-y-4">
         {step === 1 && (
           <>
             <ReadoutRow
               value={`${startVolumeMl}`}
               unit="mL"
-              caption={`500 g flour is roughly ${Math.round(session.totalFlourWeight * 1.5)} mL`}
+              caption={`${session.totalFlourWeight} g flour is roughly ${Math.round(session.totalFlourWeight * 1.5)} mL`}
               onDecrease={() => setStartingVolume((current) => current - VOLUME_STEP_ML)}
               onIncrease={() => setStartingVolume((current) => current + VOLUME_STEP_ML)}
             />
@@ -368,43 +351,39 @@ export function NowScreen({
             <Button
               type="button"
               size="lg"
-              className="w-full h-14 text-base font-bold"
+              className="w-full h-14"
               onClick={() => {
-                runtime.startTimer(30, 'Next Stretch & Fold');
+                runtime.startTimer(30, 'Next stretch & fold');
                 runtime.nextStep();
               }}
             >
-              Bulk started - begin folds
+              Bulk started, begin folds
             </Button>
           </>
         )}
 
         {step === 2 && (
           <>
-            <div className="grid grid-cols-2 gap-2">
-              {(['Stretch and Fold', 'Coil Fold'] as const).map((type) => (
-                <Button
-                  key={type}
-                  type="button"
-                  variant={foldType === type ? 'default' : 'outline'}
-                  className="h-11 text-xs font-semibold"
-                  onClick={() => setFoldType(type)}
-                >
-                  {type === 'Stretch and Fold' ? 'Stretch & Fold' : 'Coil Fold'}
-                </Button>
-              ))}
-            </div>
+            <SegmentedControl<BulkFoldRound['type']>
+              ariaLabel="Fold technique"
+              options={[
+                { value: 'Stretch and Fold', label: 'Stretch & fold' },
+                { value: 'Coil Fold', label: 'Coil fold' },
+              ]}
+              value={foldType}
+              onChange={setFoldType}
+            />
             <ReadoutRow
               value={`${tempUnit === 'F' ? session.endingDoughTemp : fahrenheitToCelsius(session.endingDoughTemp)}`}
               unit={`°${tempUnit}`}
-              caption={`Target rise +${session.targetRisePercent}% - cutoff ${cutoffMl} mL`}
+              caption={`Target rise +${session.targetRisePercent}%, cutoff ${cutoffMl} mL`}
               onDecrease={() => applyDoughTemp((current) => current - 1)}
               onIncrease={() => applyDoughTemp((current) => current + 1)}
             />
-            <Button type="button" size="lg" className="w-full h-14 text-base font-bold" onClick={logFoldRound}>
+            <Button type="button" size="lg" className="w-full h-14" onClick={logFoldRound}>
               Log round {session.handlingRounds.length + 1} {foldType === 'Coil Fold' ? 'coil fold' : 'stretch & fold'}
             </Button>
-            <p className="text-[11px] text-center text-stone-500 dark:text-stone-400">
+            <p className="text-[13px] text-center text-[var(--ink-muted)]">
               Logging a round starts the 30 minute rest timer.
             </p>
           </>
@@ -426,20 +405,19 @@ export function NowScreen({
               step={1}
               value={Math.round(session.endingDoughTemp)}
               onValueChange={applyDoughTemp}
-              aria-label="Dough centre temperature in Fahrenheit"
+              aria-label="Dough center temperature in Fahrenheit"
             />
-            <div className="grid grid-cols-2 gap-2 text-center font-mono">
-              <div className="rounded-xl border border-amber-200/80 dark:border-amber-800/40 bg-amber-50/70 dark:bg-amber-950/30 py-2">
-                <div className="text-[10px] uppercase text-stone-500 dark:text-stone-400">Target Rise</div>
-                <div className="text-2xl font-black text-amber-700 dark:text-amber-400">+{session.targetRisePercent}%</div>
+            <div className="grid grid-cols-2 divide-x divide-[var(--border-hairline)] py-3 rounded-xl bg-[var(--surface-subtle)] text-center tabular-nums">
+              <div>
+                <div className="text-[13px] text-[var(--ink-muted)]">Target rise</div>
+                <div className="text-[20px] font-display font-bold text-[var(--ink-primary)]">+{session.targetRisePercent}%</div>
               </div>
-              <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/40 bg-emerald-50/70 dark:bg-emerald-950/30 py-2">
-                <div className="text-[10px] uppercase text-stone-500 dark:text-stone-400">Vessel Cutoff</div>
-                <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400">{cutoffMl} mL</div>
+              <div>
+                <div className="text-[13px] text-[var(--ink-muted)]">Vessel cutoff</div>
+                <div className="text-[20px] font-display font-bold text-[var(--ink-primary)]">{cutoffMl} mL</div>
               </div>
             </div>
-            <p className="text-[11px] text-stone-600 dark:text-stone-300 flex items-start gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <p className="text-[13px] text-[var(--ink-secondary)]">
               Mark the container at {cutoffMl} mL with tape before the dough rises past it.
             </p>
           </>
@@ -463,21 +441,17 @@ export function NowScreen({
               onValueChange={setMeasuredVolume}
               aria-label="Measured dough volume in millilitres"
             />
-            <div className="space-y-1">
-              <div className="flex justify-between text-[11px] font-mono text-stone-500 dark:text-stone-400">
+            <div className="space-y-2">
+              <div className="flex justify-between text-[13px] tabular-nums text-[var(--ink-muted)]">
                 <span>{startVolumeMl} mL</span>
-                <span className={cn(cutoffProgress >= 100 && 'font-bold text-emerald-600 dark:text-emerald-400')}>
+                <span className={cn(cutoffProgress >= 100 && 'font-semibold text-[var(--ink-primary)]')}>
                   {Math.round(cutoffProgress)}% to cutoff
                 </span>
                 <span>{cutoffMl} mL</span>
               </div>
-              <Progress
-                value={cutoffProgress}
-                className="h-2.5 bg-stone-200 dark:bg-stone-800"
-                indicatorClassName={cutoffProgress >= 100 ? 'bg-emerald-500' : 'bg-amber-600'}
-              />
+              <Progress value={cutoffProgress} className="h-2.5" />
             </div>
-            <Button type="button" size="lg" variant="emerald" className="w-full h-14 text-base font-bold" onClick={commitTargetHit}>
+            <Button type="button" size="lg" className="w-full h-14" onClick={commitTargetHit}>
               Cut off bulk at {measuredMl} mL
             </Button>
           </>
@@ -485,21 +459,20 @@ export function NowScreen({
 
         {step === 5 && (
           <>
-            <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 text-xs text-stone-700 dark:text-stone-300 leading-relaxed">
-              Tip the dough out without deflating, round it loosely, rest uncovered, then shape and drop it into the floured
-              banneton.
-            </div>
+            <p className="text-[15px] text-[var(--ink-secondary)] leading-relaxed">
+              Tip the dough out without deflating, round it loosely, rest uncovered on the bench, then shape and drop into a floured banneton.
+            </p>
             <Button
               type="button"
               size="lg"
-              variant="amber"
-              className="w-full h-12 text-sm font-semibold"
-              onClick={() => runtime.startTimer(30, 'Bench Rest')}
+              variant="secondary"
+              className="w-full h-12"
+              onClick={() => runtime.startTimer(30, 'Bench rest')}
             >
-              Start 30 min bench rest
+              Start 30 min bench rest timer
             </Button>
-            <Button type="button" size="lg" variant="emerald" className="w-full h-14 text-base font-bold" onClick={runtime.nextStep}>
-              Shaped - into the fridge
+            <Button type="button" size="lg" className="w-full h-14" onClick={runtime.nextStep}>
+              Shaped, into the fridge
             </Button>
           </>
         )}
@@ -525,10 +498,10 @@ export function NowScreen({
             <Button
               type="button"
               size="lg"
-              className="w-full h-14 text-base font-bold"
+              className="w-full h-14"
               onClick={() => {
                 const hours = session.coldRetardHours || 14;
-                runtime.startTimer(hours * 60, `${hours}h Cold Retard`);
+                runtime.startTimer(hours * 60, `${hours}h cold retard`);
               }}
             >
               Start {session.coldRetardHours || 14} hour retard timer
@@ -538,80 +511,66 @@ export function NowScreen({
 
         {step === 7 && (
           <>
-            <div className="grid grid-cols-3 gap-2 text-center font-mono">
-              <div className="rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/60 py-2">
-                <div className="text-[9px] uppercase text-stone-500 dark:text-stone-400">Preheat</div>
-                <div className="text-sm font-bold text-stone-900 dark:text-stone-100">
+            <div className="grid grid-cols-3 divide-x divide-[var(--border-hairline)] py-3 rounded-xl bg-[var(--surface-subtle)] text-center tabular-nums">
+              <div>
+                <div className="text-[13px] text-[var(--ink-muted)]">Preheat</div>
+                <div className="text-[15px] font-semibold text-[var(--ink-primary)] mt-0.5">
                   {showTemp(session.preheatTempF || 500)}
                 </div>
               </div>
-              <div className="rounded-xl border border-amber-200/80 dark:border-amber-800/50 bg-amber-50/70 dark:bg-amber-950/30 py-2">
-                <div className="text-[9px] uppercase text-amber-800 dark:text-amber-300">Lid On</div>
-                <div className="text-sm font-bold text-amber-900 dark:text-amber-200">{session.lidOnMinutes || 20}m</div>
+              <div>
+                <div className="text-[13px] text-[var(--ink-muted)]">Lid on</div>
+                <div className="text-[15px] font-semibold text-[var(--ink-primary)] mt-0.5">{lidOnMin} min</div>
               </div>
-              <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-100/50 dark:bg-amber-900/30 py-2">
-                <div className="text-[9px] uppercase text-amber-900 dark:text-amber-300">Lid Off</div>
-                <div className="text-sm font-bold text-amber-950 dark:text-amber-100">{session.lidOffMinutes || 20}m</div>
+              <div>
+                <div className="text-[13px] text-[var(--ink-muted)]">Lid off</div>
+                <div className="text-[15px] font-semibold text-[var(--ink-primary)] mt-0.5">{lidOffMin} min</div>
               </div>
             </div>
-            <div className="space-y-2">
-              <Button
-                type="button"
-                size="lg"
-                className="w-full h-12 text-sm font-bold"
-                onClick={() => runtime.startTimer(session.lidOnMinutes || 20, 'Bake: Lid On (Steam)')}
-              >
-                Start {session.lidOnMinutes || 20} min lid on
-              </Button>
-              <Button
-                type="button"
-                size="lg"
-                variant="amber"
-                className="w-full h-12 text-sm font-semibold"
-                onClick={() => runtime.startTimer(session.lidOffMinutes || 20, 'Bake: Lid Off (Crust)')}
-              >
-                Start {session.lidOffMinutes || 20} min lid off
-              </Button>
-              <Button
-                type="button"
-                size="lg"
-                variant="secondary"
-                className="w-full h-12 text-sm font-semibold"
-                onClick={() => runtime.startTimer(90, 'Cooling (Do Not Slice)')}
-              >
-                Start 90 min cooldown
-              </Button>
-            </div>
+            <SegmentedControl<BakeTimerPreset>
+              ariaLabel="Bake timer stage"
+              options={[
+                { value: 'lid-on', label: `Lid on (${lidOnMin}m)` },
+                { value: 'lid-off', label: `Lid off (${lidOffMin}m)` },
+                { value: 'cooldown', label: 'Cooldown (90m)' },
+              ]}
+              value={bakePreset}
+              onChange={setBakePreset}
+            />
+            <Button type="button" size="lg" className="w-full h-14" onClick={startSelectedBakeTimer}>
+              {bakePreset === 'lid-on'
+                ? `Start ${lidOnMin} min lid-on timer`
+                : bakePreset === 'lid-off'
+                  ? `Start ${lidOffMin} min lid-off timer`
+                  : 'Start 90 min cooldown timer'}
+            </Button>
           </>
         )}
 
         {step === 8 && (
-          <div className="space-y-2">
+          <div className="divide-y divide-[var(--border-hairline)] -mx-5 -my-5">
             {CRUMB_DIAGNOSIS_DATA.map((diagnosis) => {
               const isSelected = session.crumbOutcome === diagnosis.status;
               return (
                 <button
                   key={diagnosis.status}
                   type="button"
-                  onClick={() => setSession((prev) => ({ ...prev, crumbOutcome: diagnosis.status as BakeSession['crumbOutcome'] }))}
+                  onClick={() =>
+                    setSession((prev) => ({
+                      ...prev,
+                      crumbOutcome: diagnosis.status as BakeSession['crumbOutcome'],
+                    }))
+                  }
                   className={cn(
-                    'w-full min-h-[64px] p-3 rounded-xl border-2 text-left transition-all touch-manipulation flex items-center justify-between gap-3',
-                    isSelected
-                      ? diagnosis.status === 'perfect'
-                        ? 'border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/40'
-                        : diagnosis.status === 'underproofed'
-                          ? 'border-amber-600 bg-amber-50/70 dark:bg-amber-950/40'
-                          : 'border-rose-600 bg-rose-50/70 dark:bg-rose-950/40'
-                      : 'border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/60'
+                    'w-full px-5 py-4 text-left touch-manipulation flex items-center justify-between gap-3 cursor-pointer transition-[background-color] duration-150 first:rounded-t-2xl last:rounded-b-2xl',
+                    isSelected ? 'bg-[var(--surface-subtle)]' : 'hover:bg-[var(--surface-subtle)]/50'
                   )}
                 >
-                  <span className="min-w-0">
-                    <span className="block font-bold text-sm text-stone-900 dark:text-stone-100">{diagnosis.label}</span>
-                    <span className="block text-[11px] text-stone-600 dark:text-stone-400 leading-tight">
-                      {diagnosis.remedy}
-                    </span>
+                  <span className="min-w-0 space-y-1">
+                    <span className="block font-semibold text-[15px] text-[var(--ink-primary)]">{diagnosis.label}</span>
+                    <span className="block text-[13px] text-[var(--ink-muted)] leading-snug">{diagnosis.remedy}</span>
                   </span>
-                  {isSelected && <Check className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" />}
+                  {isSelected && <Check className="w-5 h-5 shrink-0 text-[var(--ink-primary)]" />}
                 </button>
               );
             })}
@@ -620,43 +579,37 @@ export function NowScreen({
 
         {step === 9 && (
           <>
-            <div className="p-3.5 rounded-xl bg-gradient-to-br from-amber-50/70 to-stone-50 dark:from-stone-900 dark:to-stone-800 border border-amber-200/80 dark:border-stone-700 space-y-1">
-              <div className="text-[10px] font-mono uppercase tracking-wide text-amber-800 dark:text-amber-400">
-                Next bake target
-              </div>
-              <div className="font-mono text-2xl font-black text-stone-900 dark:text-stone-50">
+            <div className="p-4 rounded-xl bg-[var(--surface-subtle)] space-y-1.5">
+              <div className="text-[13px] text-[var(--ink-muted)]">Next bake target</div>
+              <div className="font-display text-[24px] font-bold tabular-nums text-[var(--ink-primary)]">
                 +{session.targetRisePercent}%
-                {session.crumbOutcome === 'underproofed' && (
-                  <span className="text-amber-700 dark:text-amber-400"> → +{session.targetRisePercent + 10}%</span>
-                )}
-                {session.crumbOutcome === 'overproofed' && (
-                  <span className="text-rose-700 dark:text-rose-400"> → +{Math.max(20, session.targetRisePercent - 10)}%</span>
-                )}
+                {session.crumbOutcome === 'underproofed' && ` → +${session.targetRisePercent + 10}%`}
+                {session.crumbOutcome === 'overproofed' && ` → +${Math.max(20, session.targetRisePercent - 10)}%`}
               </div>
-              <p className="text-[11px] text-stone-600 dark:text-stone-300 leading-relaxed">
+              <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">
                 {session.crumbOutcome === 'perfect'
-                  ? 'Locked in - repeat identical conditions.'
+                  ? 'Locked in. Repeat these same conditions next time.'
                   : session.crumbOutcome
                     ? `Keep everything else identical and move the target ${session.crumbOutcome === 'underproofed' ? 'up' : 'down'} 10%.`
-                    : 'Pick a crumb outcome in step 8 for calibration advice.'}
+                    : 'Pick a crumb outcome in step 8 for calibration guidance.'}
               </p>
             </div>
-            <Button type="button" size="lg" variant="emerald" className="w-full h-14 text-base font-bold" onClick={saveBake}>
+            <Button type="button" size="lg" className="w-full h-14" onClick={saveBake}>
               <Save className="w-4 h-4" />
-              Save bake to notebook
+              Save bake to log
             </Button>
           </>
         )}
       </section>
 
-      <p className="text-[11px] text-stone-500 dark:text-stone-400 px-0.5">{BAKE_STEPS[step - 1].hint}</p>
+      <p className="text-[13px] text-[var(--ink-muted)] px-1">{BAKE_STEPS[step - 1].hint}</p>
 
-      {/* Step navigation: every action above stays reachable one-handed */}
+      {/* Step navigation */}
       <div className="flex gap-2">
         <Button
           type="button"
           variant="outline"
-          className="h-14 flex-1 text-sm font-semibold"
+          className="h-14 flex-1"
           disabled={step <= 1}
           onClick={runtime.prevStep}
         >
@@ -666,7 +619,7 @@ export function NowScreen({
         <Button
           type="button"
           variant="secondary"
-          className="h-14 flex-1 text-sm font-semibold"
+          className="h-14 flex-1"
           disabled={step >= TOTAL_STEPS}
           onClick={runtime.nextStep}
         >
@@ -676,8 +629,8 @@ export function NowScreen({
       </div>
 
       {session.handlingRounds.length > 0 && (
-        <p className="text-[11px] text-stone-500 dark:text-stone-400 font-mono text-center">
-          {session.handlingRounds.length} fold round{session.handlingRounds.length === 1 ? '' : 's'} logged · last{' '}
+        <p className="text-[13px] text-[var(--ink-muted)] tabular-nums text-center">
+          {session.handlingRounds.length} fold round{session.handlingRounds.length === 1 ? '' : 's'} logged · last at{' '}
           {session.handlingRounds[session.handlingRounds.length - 1].time}
         </p>
       )}
@@ -695,8 +648,8 @@ interface ReadoutRowProps {
 
 function ReadoutRow({ value, unit, caption, onDecrease, onIncrease }: ReadoutRowProps) {
   return (
-    <div className="space-y-1">
-      <div className="flex items-center gap-2">
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-3">
         <Button
           type="button"
           size="icon-lg"
@@ -708,9 +661,9 @@ function ReadoutRow({ value, unit, caption, onDecrease, onIncrease }: ReadoutRow
           <Minus className="w-5 h-5" />
         </Button>
         <div className="flex-1 text-center">
-          <div className="font-mono text-3xl font-black leading-none text-stone-900 dark:text-amber-300">
+          <div className="font-display text-[32px] font-bold tabular-nums leading-none text-[var(--ink-primary)]">
             {value}
-            <span className="text-base font-bold text-stone-500 dark:text-stone-400 ml-1">{unit}</span>
+            <span className="text-[15px] font-semibold text-[var(--ink-muted)] ml-1">{unit}</span>
           </div>
         </div>
         <Button
@@ -724,7 +677,7 @@ function ReadoutRow({ value, unit, caption, onDecrease, onIncrease }: ReadoutRow
           <Plus className="w-5 h-5" />
         </Button>
       </div>
-      <div className="text-[11px] text-center text-stone-500 dark:text-stone-400">{caption}</div>
+      <div className="text-[13px] text-center text-[var(--ink-muted)] tabular-nums">{caption}</div>
     </div>
   );
 }

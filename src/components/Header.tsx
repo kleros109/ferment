@@ -27,118 +27,113 @@ export function Header({
   primaryTabs,
   activePrimary,
 }: HeaderProps) {
-  const tabs = primaryTabs;
-
   return (
-    <header className="sticky top-0 z-40 bg-stone-50/95 dark:bg-stone-950/90 backdrop-blur-xl border-b border-stone-200/80 dark:border-stone-800/60 text-stone-900 dark:text-stone-100 shadow-xs transition-colors duration-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between h-16 sm:h-18">
-          {/* Logo & Brand */}
+    <header className="sticky top-0 z-40 bg-[var(--surface-page)]/90 backdrop-blur-md border-b border-[var(--border-hairline)] text-[var(--ink-primary)] transition-[background-color,border-color] duration-150">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6">
+        <div className="flex items-center justify-between h-16 gap-4">
+          {/* Brand wordmark: noticeably stronger visual presence than nav links */}
           <button
             type="button"
-            className="flex items-center gap-3 cursor-pointer group text-left transition-transform active:scale-[0.98] focus:outline-none"
+            className="flex items-center gap-2.5 cursor-pointer group text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-none"
             onClick={() => setCurrentTab('plan')}
           >
-            <div className="relative">
-              <SourdoughLoafLogo className="w-10 h-10 grayscale ring-1 ring-amber-500/40 group-hover:ring-amber-500 transition-all rounded-xl shadow-xs" />
-              {hasActiveSession && (
-                <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 ring-2 ring-stone-50 dark:ring-stone-900" />
-                </span>
-              )}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-serif font-bold text-xl sm:text-2xl tracking-tight text-stone-900 dark:text-amber-100 group-hover:text-amber-700 dark:group-hover:text-amber-300 transition-colors">
-                  Ferment
-                </span>
-              </div>
-            </div>
+            <SourdoughLoafLogo className="w-9 h-9" />
+            <span className="font-display font-bold text-[22px] sm:text-[24px] tracking-[-0.03em] leading-none text-[var(--ink-primary)]">
+              Ferment
+            </span>
           </button>
 
-          {/* Controls: Theme Switcher, Temp Unit Switcher & Quick Action */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          {/* Single-line desktop navigation */}
+          <nav
+            aria-label="Primary"
+            className="hidden md:flex items-center gap-1"
+          >
+            {primaryTabs.map((tab) => {
+              const isActive = activePrimary === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setCurrentTab(tab.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative flex items-center gap-2 px-3.5 h-10 rounded-xl text-[15px] cursor-pointer transition-[background-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    isActive
+                      ? 'bg-[var(--surface-subtle)] text-[var(--ink-primary)] font-semibold'
+                      : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]/60 font-medium'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {tab.id === 'bake' && hasActiveSession && (
+                    <span
+                      className="w-1.5 h-1.5 rounded-full bg-[var(--ink-primary)]"
+                      aria-label="Bake in progress"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
 
+          {/* Utility controls: Help, Theme, Unit segmented control */}
+          <div className="flex items-center gap-2">
             <Button
-              variant="outline"
+              variant="ghost"
               size="icon"
               onClick={() => setCurrentTab('references')}
-              className={`w-9 h-9 rounded-xl bg-white hover:bg-stone-100 border-stone-200 dark:bg-stone-900/90 dark:hover:bg-stone-850 dark:border-stone-800 shadow-xs ${currentTab === 'references' ? 'text-amber-600 dark:text-amber-400' : 'text-stone-700 dark:text-stone-300'}`}
-              title="Help"
-              aria-label="Help"
+              className={`w-9 h-9 rounded-xl ${
+                currentTab === 'references'
+                  ? 'bg-[var(--surface-subtle)] text-[var(--ink-primary)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+              }`}
+              title="Guides and references"
+              aria-label="Guides and references"
             >
               <BookOpen className="w-4 h-4" />
             </Button>
 
-            {/* Dark / Light Mode Toggle */}
             <Button
-              variant="outline"
+              variant="ghost"
               size="icon"
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              className="w-9 h-9 rounded-xl bg-white hover:bg-stone-100 border-stone-200 text-stone-700 dark:bg-stone-900/90 dark:hover:bg-stone-850 dark:border-stone-800 dark:text-amber-400 shadow-xs"
-              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className="w-9 h-9 rounded-xl text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
               {theme === 'dark' ? (
-                <Sun className="w-4 h-4 transition-transform duration-200 hover:rotate-45 text-amber-400" />
+                <Sun className="w-4 h-4" />
               ) : (
-                <Moon className="w-4 h-4 transition-transform duration-200 hover:-rotate-12 text-stone-700" />
+                <Moon className="w-4 h-4" />
               )}
             </Button>
 
-            {/* Temperature Unit Segmented Control */}
-            <div className="inline-flex rounded-xl p-0.5 bg-stone-200/70 dark:bg-stone-900 border border-stone-300/80 dark:border-stone-800 shadow-inner">
-              <button
-                type="button"
-                onClick={() => setTempUnit('F')}
-                className={`px-2.5 py-1 text-xs font-mono font-semibold rounded-lg transition-all touch-manipulation cursor-pointer ${
-                  tempUnit === 'F'
-                    ? 'bg-amber-600 text-white dark:text-stone-950 font-bold shadow-xs'
-                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
-                }`}
-              >
-                °F
-              </button>
-              <button
-                type="button"
-                onClick={() => setTempUnit('C')}
-                className={`px-2.5 py-1 text-xs font-mono font-semibold rounded-lg transition-all touch-manipulation cursor-pointer ${
-                  tempUnit === 'C'
-                    ? 'bg-amber-600 text-white dark:text-stone-950 font-bold shadow-xs'
-                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
-                }`}
-              >
-                °C
-              </button>
+            {/* Connected temperature unit segmented control */}
+            <div
+              role="radiogroup"
+              aria-label="Temperature unit"
+              className="inline-flex rounded-xl p-0.5 bg-[var(--surface-subtle)]"
+            >
+              {(['F', 'C'] as const).map((unit) => {
+                const selected = tempUnit === unit;
+                return (
+                  <button
+                    key={unit}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setTempUnit(unit)}
+                    className={`px-2.5 h-8 text-[13px] font-semibold tabular-nums rounded-lg transition-[background-color,color,box-shadow] duration-150 touch-manipulation cursor-pointer ${
+                      selected
+                        ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-[0_1px_2px_rgb(0_0_0/0.08)]'
+                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    °{unit}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
-
-        {/* Desktop Navigation Tabs (Mobile uses dedicated bottom nav) */}
-        <nav className="hidden md:flex items-center space-x-1.5 overflow-x-auto no-scrollbar py-2 border-t border-stone-200/80 dark:border-stone-800/40 text-xs sm:text-sm">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activePrimary === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setCurrentTab(tab.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl whitespace-nowrap text-xs font-medium transition-all duration-150 cursor-pointer ${
-                  isActive
-                    ? 'bg-amber-500/15 text-amber-900 dark:text-amber-300 border border-amber-500/40 shadow-xs font-bold'
-                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200 hover:bg-stone-200/50 dark:hover:bg-stone-800/60'
-                }`}
-              >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-amber-600 dark:text-amber-400' : 'text-stone-400'}`} />
-                <span>{tab.label}</span>
-                {tab.id === 'bake' && hasActiveSession && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                )}
-              </button>
-            );
-          })}
-        </nav>
       </div>
     </header>
   );

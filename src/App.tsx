@@ -387,7 +387,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-stone-900 dark:bg-stone-950 dark:text-stone-100 flex flex-col font-sans selection:bg-amber-200 selection:text-amber-950 transition-colors duration-150">
+    <div className="min-h-screen bg-[var(--surface-page)] text-[var(--ink-primary)] flex flex-col font-sans transition-[background-color,color] duration-150">
       {/* App Header & Navigation */}
       <Header
         currentTab={currentTab}
@@ -402,12 +402,12 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main key={currentTab} className="view-in flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 pt-3 sm:pt-6 pb-36 sm:pb-20">
+      <main key={currentTab} className="view-in flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-32 md:pb-12">
         {SUB_SCREENS[currentTab] && (
           <button
             type="button"
             onClick={() => setCurrentTab(SUB_SCREENS[currentTab].parent)}
-            className="mb-3 -ml-1 inline-flex items-center gap-1 text-sm font-semibold text-amber-700 dark:text-amber-400 cursor-pointer"
+            className="mb-4 -ml-1 inline-flex items-center gap-1 text-[15px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors duration-150 cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
             {PRIMARY_TABS.find((t) => t.id === SUB_SCREENS[currentTab].parent)?.label}
@@ -415,42 +415,52 @@ export default function App() {
         )}
 
         {currentTab === 'plan' && (
-          <div className="space-y-3">
-          <CalculatorTab
-            tempUnit={tempUnit}
-            initialDoughTempF={calculatorDoughTempF}
-            initialFlourGrams={calculatorFlourGrams}
-            initialStartingVolumeMl={calculatorStartingVolumeMl}
-            logs={logs}
-            onStartBakeWithValues={handleStartBakeFromCalculator}
-            onNavigateToDDT={() => setCurrentTab('ddt')}
-            noticeMessage={ddtAppliedNotice}
-            onClearNotice={() => setDdtAppliedNotice(null)}
-            extraResult={(doughTempF) => (
-              <WaterTempInline doughTempF={doughTempF} tempUnit={tempUnit} onOpenDetails={() => setCurrentTab('ddt')} />
-            )}
-          />
-          <div className="max-w-xl mx-auto flex justify-center gap-5 text-xs font-semibold text-amber-700 dark:text-amber-400">
-            <button type="button" className="cursor-pointer" onClick={() => setCurrentTab('recipe')}>Recipe &amp; vessel ›</button>
-            <button type="button" className="cursor-pointer" onClick={() => setCurrentTab('references')}>Help ›</button>
-          </div>
+          <div className="space-y-6">
+            <CalculatorTab
+              tempUnit={tempUnit}
+              initialDoughTempF={calculatorDoughTempF}
+              initialFlourGrams={calculatorFlourGrams}
+              initialStartingVolumeMl={calculatorStartingVolumeMl}
+              logs={logs}
+              onStartBakeWithValues={handleStartBakeFromCalculator}
+              onNavigateToDDT={() => setCurrentTab('ddt')}
+              noticeMessage={ddtAppliedNotice}
+              onClearNotice={() => setDdtAppliedNotice(null)}
+              extraResult={(doughTempF) => (
+                <WaterTempInline doughTempF={doughTempF} tempUnit={tempUnit} onOpenDetails={() => setCurrentTab('ddt')} />
+              )}
+            />
+            <div className="flex items-center justify-center sm:justify-start gap-6 pt-2 text-[13px] font-semibold text-[var(--ink-secondary)]">
+              <button
+                type="button"
+                className="cursor-pointer hover:text-[var(--ink-primary)] transition-colors duration-150"
+                onClick={() => setCurrentTab('recipe')}
+              >
+                Recipe &amp; vessel sizing ›
+              </button>
+              <button
+                type="button"
+                className="cursor-pointer hover:text-[var(--ink-primary)] transition-colors duration-150"
+                onClick={() => setCurrentTab('references')}
+              >
+                Guides &amp; references ›
+              </button>
+            </div>
           </div>
         )}
 
         {currentTab === 'ddt' && (
-          <div className="max-w-4xl mx-auto">
-            <DDTCalculator
-              tempUnit={tempUnit}
-              defaultDDT={calculatorDoughTempF}
-              onApplyDDTToDoughTemp={(val) => {
-                setCalculatorDoughTempF(val);
-                const displayVal = tempUnit === 'F' ? `${val}°F` : `${fahrenheitToCelsius(val)}°C`;
-                setDdtAppliedNotice(`Applied ${displayVal} as Dough Temperature! Target rise set to ${getGuideForTemperature(val).targetRise}%.`);
-                setTimeout(() => setDdtAppliedNotice(null), 6000);
-                setCurrentTab('plan');
-              }}
-            />
-          </div>
+          <DDTCalculator
+            tempUnit={tempUnit}
+            defaultDDT={calculatorDoughTempF}
+            onApplyDDTToDoughTemp={(val) => {
+              setCalculatorDoughTempF(val);
+              const displayVal = tempUnit === 'F' ? `${val}°F` : `${fahrenheitToCelsius(val)}°C`;
+              setDdtAppliedNotice(`Applied ${displayVal} as dough temperature. Target rise set to ${getGuideForTemperature(val).targetRise}%.`);
+              setTimeout(() => setDdtAppliedNotice(null), 6000);
+              setCurrentTab('plan');
+            }}
+          />
         )}
 
         {currentTab === 'bake' && (
@@ -508,7 +518,10 @@ export default function App() {
       </main>
 
       {/* Mobile dock: the three screens */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-stone-50/95 dark:bg-stone-950/95 backdrop-blur-xl border-t border-stone-200/80 dark:border-stone-800/80 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-1.5 flex items-stretch gap-2 shadow-2xl">
+      <nav
+        aria-label="Primary"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--surface-page)]/95 backdrop-blur-md border-t border-[var(--border-hairline)] px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 flex items-stretch gap-2"
+      >
         {PRIMARY_TABS.map((tab) => {
           const Icon = tab.icon;
           const active = (SUB_SCREENS[currentTab]?.parent ?? currentTab) === tab.id;
@@ -518,16 +531,19 @@ export default function App() {
               type="button"
               onClick={() => setCurrentTab(tab.id)}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex-1 h-[52px] rounded-xl flex items-center justify-center gap-2 transition-all touch-manipulation cursor-pointer ${
+              className={`relative flex-1 h-12 rounded-xl flex items-center justify-center gap-2 transition-[background-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] touch-manipulation cursor-pointer ${
                 active
-                  ? 'bg-amber-600 text-white dark:text-stone-950 font-bold shadow-sm'
-                  : 'bg-stone-200/60 dark:bg-stone-900 text-stone-600 dark:text-stone-300 active:bg-stone-300/70 dark:active:bg-stone-800'
+                  ? 'bg-amber-600 text-white dark:text-stone-950 font-semibold'
+                  : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)]'
               }`}
             >
-              <Icon className="w-5 h-5" />
-              <span className="text-sm font-bold">{tab.label}</span>
+              <Icon className="w-4 h-4" />
+              <span className="text-[13px] font-semibold">{tab.label}</span>
               {tab.id === 'bake' && activeSession.status === 'in_progress' && (
-                <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-white dark:bg-stone-950' : 'bg-[var(--ink-primary)]'}`}
+                  aria-label="Bake in progress"
+                />
               )}
             </button>
           );
@@ -535,9 +551,14 @@ export default function App() {
       </nav>
 
       {/* Footer */}
-      <footer className="hidden md:block py-6 text-center text-xs text-stone-500 dark:text-stone-400">
+      <footer className="hidden md:block py-6 border-t border-[var(--border-hairline)] text-center text-[13px] text-[var(--ink-muted)]">
         Based on{' '}
-        <a href="https://thesourdoughjourney.com/" target="_blank" rel="noopener noreferrer" className="text-amber-700 dark:text-amber-400 hover:underline">
+        <a
+          href="https://thesourdoughjourney.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[var(--ink-primary)] underline-offset-4 hover:underline"
+        >
           The Sourdough Journey
         </a>{' '}
         by Tom Cucuzza

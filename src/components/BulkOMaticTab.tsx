@@ -19,70 +19,77 @@ export function BulkOMaticTab({ onProceedToShape }: BulkOMaticTabProps) {
 
   const score = checkedIds.length;
   const total = BULK_O_MATIC_CRITERIA.length;
-  const status = score >= 8 ? 'Ready to shape' : score >= 5 ? 'Close' : 'Not yet';
+  const status = score >= 8 ? 'Ready to shape' : score >= 5 ? 'Getting close' : 'Not ready yet';
 
   return (
-    <div className="max-w-xl mx-auto space-y-3">
-      <Card className="p-4 space-y-2">
-        <div className="flex items-center justify-between">
-          <h1 className="text-base font-bold">
+    <div className="max-w-xl mx-auto space-y-5">
+      <div className="space-y-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h1 className="font-display text-[28px] sm:text-[32px] font-bold tracking-[-0.03em] leading-tight text-[var(--ink-primary)]">
             Ready to shape?{' '}
             <InfoTip label="About the readiness check">
-              Tom Cucuzza’s Bulk-o-Matic: nine signs of a finished bulk. Eight or more means shape now. Tap ⓘ on a sign to see how to check it.
-              Video: youtu.be/YdaBZfzT-QQ
+              Tom Cucuzza's Bulk-o-Matic: nine sensory signs of a finished bulk. Eight or more means shape now. Tap the
+              info icon on any sign to see how to check it.
             </InfoTip>
           </h1>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-sm font-bold">
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="font-display text-[20px] font-bold tabular-nums text-[var(--ink-primary)]">
               {score}/{total}
             </span>
             {score > 0 && (
-              <Button variant="ghost" size="icon-sm" aria-label="Reset" onClick={() => setCheckedIds([])} className="w-7 h-7">
-                <RotateCcw className="w-3.5 h-3.5" />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Reset checklist"
+                onClick={() => setCheckedIds([])}
+              >
+                <RotateCcw className="w-4 h-4" />
               </Button>
             )}
           </div>
         </div>
-        <Progress
-          value={(score / total) * 100}
-          className="h-2"
-          indicatorClassName={score >= 8 ? 'bg-emerald-500' : score >= 5 ? 'bg-amber-500' : 'bg-stone-400'}
-        />
-        <div className={`text-sm font-semibold ${score >= 8 ? 'text-emerald-700 dark:text-emerald-400' : 'text-stone-600 dark:text-stone-400'}`}>
-          {status}
-        </div>
-      </Card>
+        <Progress value={(score / total) * 100} className="h-2" />
+        <p className="text-[15px] font-semibold text-[var(--ink-secondary)]">{status}</p>
+      </div>
 
-      <Card className="divide-y divide-stone-100 dark:divide-stone-800">
+      <Card className="divide-y divide-[var(--border-hairline)]">
         {BULK_O_MATIC_CRITERIA.map((c) => {
           const on = checkedIds.includes(c.id);
           return (
-            <div key={c.id} className="p-3">
+            <div key={c.id} className="px-4 py-3.5">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => toggle(c.id)}
-                  className="flex-1 flex items-center gap-3 text-left cursor-pointer touch-manipulation min-h-[36px]"
+                  className="flex-1 flex items-center gap-3 text-left cursor-pointer touch-manipulation min-h-[40px]"
                 >
                   {on ? (
-                    <CheckCircle2 className="w-6 h-6 shrink-0 text-amber-600" />
+                    <CheckCircle2 className="w-5 h-5 shrink-0 text-[var(--ink-primary)]" />
                   ) : (
-                    <Circle className="w-6 h-6 shrink-0 text-stone-300 dark:text-stone-600" />
+                    <Circle className="w-5 h-5 shrink-0 text-[var(--ink-muted)]" />
                   )}
-                  <span className={`text-sm ${on ? 'font-semibold' : ''}`}>{c.title}</span>
+                  <span className={`text-[15px] ${on ? 'font-semibold text-[var(--ink-primary)]' : 'text-[var(--ink-secondary)]'}`}>
+                    {c.title}
+                  </span>
                 </button>
                 <button
                   type="button"
                   aria-label={`How to check ${c.title}`}
                   aria-expanded={openId === c.id}
                   onClick={() => setOpenId(openId === c.id ? null : c.id)}
-                  className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-full cursor-pointer ${openId === c.id ? 'text-amber-700 bg-amber-500/15' : 'text-stone-400'}`}
+                  className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-[background-color,color] duration-150 ${
+                    openId === c.id
+                      ? 'text-[var(--ink-primary)] bg-[var(--surface-subtle)]'
+                      : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                  }`}
                 >
                   <Info className="w-4 h-4" />
                 </button>
               </div>
               {openId === c.id && (
-                <div className="mt-2 ml-9 p-2.5 rounded-lg bg-stone-100 dark:bg-stone-800/80 text-[12px] leading-relaxed text-stone-700 dark:text-stone-300 space-y-1">
+                <div className="mt-2.5 ml-8 p-3.5 rounded-xl bg-[var(--surface-subtle)] text-[15px] leading-relaxed text-[var(--ink-secondary)] space-y-1.5 max-w-[65ch]">
                   <p>{c.description}</p>
                   <p>{c.instruction}</p>
                 </div>
@@ -93,7 +100,7 @@ export function BulkOMaticTab({ onProceedToShape }: BulkOMaticTabProps) {
       </Card>
 
       {score >= 8 && onProceedToShape && (
-        <Button variant="emerald" size="lg" onClick={onProceedToShape} className="w-full">
+        <Button type="button" size="lg" onClick={onProceedToShape} className="w-full h-14">
           Shape now
         </Button>
       )}
