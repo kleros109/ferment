@@ -56,6 +56,7 @@ interface CalculatorTabProps {
     recipe: Recipe;
     hydrationPct: number;
     starterHydrationPct: number;
+    calibrationOffsetPercent?: number;
   }) => void;
 }
 
@@ -269,10 +270,15 @@ export function CalculatorTab({
         ? `Too warm for ${planHours}h: even ${suggestion.minStarterPct}% starter is done in ${formatHours(suggestion.longestHours)}. Cool the dough or plan less time.`
         : null;
 
-  // Bread Code guardrails: 8-12h enzymatic sweet spot & warm-kitchen cold-retard warning
+  // Bread Code & TSJ fridge-retard guardrails
   const fastBulkNote =
-    planBy === 'starter' && estimate.hours < 7
+    estimate.hours < 7
       ? `Fast bulk (~${formatHours(estimate.hours)}). Lowering starter % stretches bulk into the 8-12h flavor and enzyme window.`
+      : null;
+
+  const lowStarterCarryoverNote =
+    proofMode === 'fridge' && usedStarterPct <= 10
+      ? `Low starter (${usedStarterPct}%): ferments slightly slower while chilling than TSJ's 20% baseline. Expect +5-10% more rise if your crumb reads underproofed.`
       : null;
 
   const hotKitchenNote =
@@ -303,6 +309,7 @@ export function CalculatorTab({
       recipe,
       hydrationPct: Math.round(recipe.trueHydrationPct),
       starterHydrationPct,
+      calibrationOffsetPercent: proofMode === 'fridge' ? targetRise - guide.targetRise : 0,
     });
   };
 
@@ -498,7 +505,7 @@ export function CalculatorTab({
                 </div>
               )}
 
-              {(offTable || fastBulkNote || hotKitchenNote) && (
+              {(offTable || fastBulkNote || lowStarterCarryoverNote || hotKitchenNote) && (
                 <div className="space-y-2">
                   {offTable && (
                     <p className="text-[13px] font-semibold text-[var(--ink-primary)] bg-[var(--surface-subtle)] rounded-xl p-3">
@@ -508,6 +515,11 @@ export function CalculatorTab({
                   {fastBulkNote && (
                     <p className="text-[13px] text-[var(--ink-secondary)] bg-[var(--surface-subtle)] rounded-xl p-3">
                       {fastBulkNote}
+                    </p>
+                  )}
+                  {lowStarterCarryoverNote && (
+                    <p className="text-[13px] text-[var(--ink-secondary)] bg-[var(--surface-subtle)] rounded-xl p-3">
+                      {lowStarterCarryoverNote}
                     </p>
                   )}
                   {hotKitchenNote && (

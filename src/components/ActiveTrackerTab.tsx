@@ -17,11 +17,11 @@ import { BakeSession, BulkFoldRound, TempUnit } from '../types';
 import { BakeRuntimeController, BAKE_STEPS, TOTAL_STEPS } from '../hooks/useBakeRuntime';
 import {
   fahrenheitToCelsius,
-  getGuideForTemperature,
   calculateTargetVolume,
   calculateDomeVolume,
   getCalibrationDelta,
   getCalibratedTargetRise,
+  resolveTargetRiseForDoughTemp,
 } from '../utils/fermentCalculations';
 import { CRUMB_DIAGNOSIS_DATA } from '../data/sourdoughData';
 import { Button } from './ui/button';
@@ -33,6 +33,7 @@ import { SegmentedControl } from './ui/segmented-control';
 interface ActiveTrackerTabProps {
   session: BakeSession;
   setSession: Dispatch<SetStateAction<BakeSession>>;
+  logs?: BakeSession[];
   tempUnit: TempUnit;
   runtime: BakeRuntimeController;
   onSaveToLog: (session: BakeSession) => void;
@@ -46,6 +47,7 @@ type TimerQuickPreset = 'fold' | 'rest' | 'steam';
 export function ActiveTrackerTab({
   session,
   setSession,
+  logs = [],
   tempUnit,
   runtime,
   onSaveToLog,
@@ -62,11 +64,11 @@ export function ActiveTrackerTab({
   const [quickPreset, setQuickPreset] = useState<TimerQuickPreset>('fold');
   const [confirmClear, setConfirmClear] = useState<boolean>(false);
 
-  const [currentCheckVolume, setCurrentCheckVolume] = useState<number>(
-    session.actualEndingVolumeMl || session.startingVolumeMl
-  );
-  const [domeLow, setDomeLow] = useState<number>(session.domeLowPointMl || 1000);
-  const [domeHigh, setDomeHigh] = useState<number>(session.domeHighPointMl || 1200);
+  const domeLow = session.domeLowPointMl ?? session.actualEndingVolumeMl ?? session.startingVolumeMl;
+  const domeHigh = session.domeHighPointMl ?? Math.max(domeLow, session.actualEndingVolumeMl ?? session.startingVolumeMl);
+  const currentCheckVolume = session.isDomed
+    ? calculateDomeVolume(domeLow, domeHigh)
+    : session.actualEndingVolumeMl ?? session.startingVolumeMl;
   const [showCoolingCurve, setShowCoolingCurve] = useState<boolean>(false);
 
   const handleAddFoldRound = () => {
@@ -79,28 +81,43 @@ export function ActiveTrackerTab({
       doughTemp: roundTempF,
       notes: roundNote.trim() || undefined,
     };
-    setSession((prev) => ({
-      ...prev,
-      handlingRounds: [...prev.handlingRounds, newRound],
-      endingDoughTemp: roundTempF,
-    }));
+    setSession((prev) => {
+      if (prev.proofMode === 'counter') {
+        return {
+          ...prev,
+          handlingRounds: [...prev.handlingRounds, newRound],
+          endingDoughTemp: roundTempF,
+        };
+      }
+      const resolved = resolveTargetRiseForDoughTemp(logs, roundTempF, prev.calibrationOffsetPercent ?? 0);
+      const targetCalc = calculateTargetVolume(prev.startingVolumeMl, resolved.targetRise, 50);
+      return {
+        ...prev,
+        handlingRounds: [...prev.handlingRounds, newRound],
+        endingDoughTemp: roundTempF,
+        targetRisePercent: resolved.targetRise,
+        targetVolumeMl: targetCalc.rounded,
+        calibrationOffsetPercent: resolved.offsetFromTable,
+      };
+    });
     setRoundNote('');
     runtime.startTimer(30, `Round ${newRound.roundNumber + 1} fold`);
   };
 
-  // Update target rise based on measured temperature (fridge cold retard only)
+  // Update target rise based on measured temperature (fridge cold retard only, preserving calibration)
   const handleUpdateDoughTemp = (newTempF: number) => {
     setSession((prev) => {
       if (prev.proofMode === 'counter') {
         return { ...prev, endingDoughTemp: newTempF };
       }
-      const guide = getGuideForTemperature(newTempF);
-      const targetCalc = calculateTargetVolume(prev.startingVolumeMl, guide.targetRise, 50);
+      const resolved = resolveTargetRiseForDoughTemp(logs, newTempF, prev.calibrationOffsetPercent ?? 0);
+      const targetCalc = calculateTargetVolume(prev.startingVolumeMl, resolved.targetRise, 50);
       return {
         ...prev,
         endingDoughTemp: newTempF,
-        targetRisePercent: guide.targetRise,
+        targetRisePercent: resolved.targetRise,
         targetVolumeMl: targetCalc.rounded,
+        calibrationOffsetPercent: resolved.offsetFromTable,
       };
     });
   };
@@ -577,8 +594,17 @@ export function ActiveTrackerTab({
                       value={domeLow}
                       onChange={(e) => {
                         const val = parseInt(e.target.value) || 0;
-                        setDomeLow(val);
-                        setCurrentCheckVolume(calculateDomeVolume(val, domeHigh));
+                        setSession((prev) => {
+                          const hi = prev.domeHighPointMl ?? Math.max(val, prev.actualEndingVolumeMl ?? prev.startingVolumeMl);
+                          const nextHi = Math.max(val, hi);
+                          return {
+                            ...prev,
+                            isDomed: true,
+                            domeLowPointMl: val,
+                            domeHighPointMl: nextHi,
+                            actualEndingVolumeMl: calculateDomeVolume(val, nextHi),
+                          };
+                        });
                       }}
                       className="tabular-nums"
                     />
@@ -592,8 +618,17 @@ export function ActiveTrackerTab({
                       value={domeHigh}
                       onChange={(e) => {
                         const val = parseInt(e.target.value) || 0;
-                        setDomeHigh(val);
-                        setCurrentCheckVolume(calculateDomeVolume(domeLow, val));
+                        setSession((prev) => {
+                          const lo = prev.domeLowPointMl ?? prev.actualEndingVolumeMl ?? prev.startingVolumeMl;
+                          const nextLo = Math.min(lo, val);
+                          return {
+                            ...prev,
+                            isDomed: true,
+                            domeLowPointMl: nextLo,
+                            domeHighPointMl: val,
+                            actualEndingVolumeMl: calculateDomeVolume(nextLo, val),
+                          };
+                        });
                       }}
                       className="tabular-nums"
                     />
@@ -681,7 +716,7 @@ export function ActiveTrackerTab({
                     <ChevronLeft className="w-4 h-4" /> Back
                   </Button>
                   <Button type="button" onClick={() => setCurrentStep(6)}>
-                    Continue to cold retard
+                    {session.proofMode === 'counter' ? 'Continue to counter proof' : 'Continue to cold retard'}
                     <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>

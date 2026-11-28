@@ -16,7 +16,7 @@ export function ReferencesTab() {
           Guides and references
         </h1>
         <p className="text-[15px] text-[var(--ink-muted)] mt-1 max-w-[65ch]">
-          The Sourdough Journey research, video masterclasses, and printable kitchen worksheets.
+          The Sourdough Journey and The Bread Code research, video masterclasses, and printable kitchen worksheets.
         </p>
       </div>
 
@@ -95,7 +95,7 @@ export function ReferencesTab() {
           Publications and worksheets
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           <Card className="p-5 sm:p-6 flex flex-col justify-between space-y-5">
             <div className="space-y-2">
               <h3 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
@@ -142,6 +142,33 @@ export function ReferencesTab() {
                 <Button type="button" variant="outline" size="sm" className="gap-1.5">
                   <FileText className="w-3.5 h-3.5" />
                   Open PDF
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Button>
+              </a>
+            </div>
+          </Card>
+
+          <Card className="p-5 sm:p-6 flex flex-col justify-between space-y-5">
+            <div className="space-y-2">
+              <h3 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                The Sourdough Framework
+              </h3>
+              <p className="text-[15px] text-[var(--ink-secondary)] leading-relaxed max-w-[60ch]">
+                Hendrik Kleinwächter's (The Bread Code) open-source book on room-temp water equilibrium, 8-12h starter % scheduling, and flour-protein ceilings.
+              </p>
+            </div>
+            <div className="pt-4 border-t border-[var(--border-hairline)] flex items-center justify-between gap-3">
+              <a
+                href="https://github.com/hendricius/the-sourdough-framework"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[13px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] underline-offset-4 hover:underline"
+              >
+                GitHub source
+              </a>
+              <a href="https://www.the-sourdough-framework.com/" target="_blank" rel="noopener noreferrer">
+                <Button type="button" variant="outline" size="sm" className="gap-1.5">
+                  Read book
                   <ExternalLink className="w-3.5 h-3.5" />
                 </Button>
               </a>

@@ -34,6 +34,16 @@ export interface TargetRiseCalibration {
   outcome: CrumbOutcome;
 }
 
+export function isUserCalibratableFridgeBake(session: BakeSession): boolean {
+  return (
+    session.status === 'completed' &&
+    !SAMPLE_CALIBRATION_IDS.has(session.id) &&
+    session.proofMode !== 'counter' &&
+    !!session.crumbOutcome &&
+    typeof session.endingDoughTemp === 'number'
+  );
+}
+
 /**
  * Closes the TSJ calibration loop for Plan: finds the most recent completed
  * fridge-proof bake within ±1°F of `doughTempF` (ignoring built-in sample data)
@@ -47,11 +57,7 @@ export function calibrateTargetRiseForTemp(
   const candidates = logs
     .filter(
       (s) =>
-        s.status === 'completed' &&
-        !SAMPLE_CALIBRATION_IDS.has(s.id) &&
-        s.proofMode !== 'counter' &&
-        !!s.crumbOutcome &&
-        typeof s.endingDoughTemp === 'number' &&
+        isUserCalibratableFridgeBake(s) &&
         Math.abs(Math.round(s.endingDoughTemp) - roundedTargetTemp) <= 1
     )
     .sort((a, b) => {
@@ -73,6 +79,46 @@ export function calibrateTargetRiseForTemp(
     basedOnTempF: Math.round(latest.endingDoughTemp),
     outcome: latest.crumbOutcome,
   };
+}
+
+/**
+ * Resolves the fridge-proof target rise when dough temperature changes mid-bake.
+ * Uses a logged fridge calibration near `doughTempF` if available; otherwise keeps
+ * the active bake's `fallbackOffset` relative to the TSJ table so nudging temp
+ * never silently erases the baker's calibration.
+ */
+export function resolveTargetRiseForDoughTemp(
+  logs: BakeSession[],
+  doughTempF: number,
+  fallbackOffset = 0
+): { targetRise: number; offsetFromTable: number; calibrated: boolean } {
+  const tableRise = getGuideForTemperature(doughTempF).targetRise;
+  const fromLogs = calibrateTargetRiseForTemp(logs, doughTempF);
+  if (fromLogs) {
+    return {
+      targetRise: fromLogs.targetRise,
+      offsetFromTable: fromLogs.deltaFromTable,
+      calibrated: fromLogs.deltaFromTable !== 0,
+    };
+  }
+  const adjusted = Math.min(
+    CALIBRATION_MAX_RISE,
+    Math.max(CALIBRATION_MIN_RISE, Math.round(tableRise + fallbackOffset))
+  );
+  return {
+    targetRise: adjusted,
+    offsetFromTable: adjusted - tableRise,
+    calibrated: adjusted !== tableRise,
+  };
+}
+
+/**
+ * Estimates starting vessel volume (mL) from total dough mass (g) so fixed-weight
+ * scaling across starter percentages stays invariant (~985 g dough -> 750 mL).
+ */
+export function estimateStartingVolumeFromDough(totalDoughGrams: number): number {
+  if (totalDoughGrams <= 0) return 0;
+  return Math.round((totalDoughGrams * 0.76) / 25) * 25;
 }
 
 export function fahrenheitToCelsius(f: number): number {

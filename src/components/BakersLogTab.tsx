@@ -12,7 +12,11 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { BakeSession, TempUnit } from '../types';
-import { fahrenheitToCelsius, getCalibratedTargetRise } from '../utils/fermentCalculations';
+import {
+  fahrenheitToCelsius,
+  getCalibratedTargetRise,
+  isUserCalibratableFridgeBake,
+} from '../utils/fermentCalculations';
 import { calibrateSpeedFactor } from '../utils/bulkTimeEstimator';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
@@ -95,12 +99,17 @@ export function BakersLogTab({
   };
 
   const handleCopyMarkdown = (session: BakeSession) => {
-    const text = `# Sourdough Journey Baking Worksheet
+    const proofLine =
+      session.proofMode === 'counter'
+        ? `Counter Final Proof: ${session.counterProofHours ?? 2.5} hours at room temp`
+        : `Cold Retard: ${session.coldRetardHours || 14} hours in fridge at ${session.fridgeTempF || 39}°F`;
+    const bakeLine = `Bake: ${session.preheatTempF || 500}°F Preheat, ${session.bakeTempF || 450}°F (${session.lidOnMinutes || 20}m lid on, ${session.lidOffMinutes || 20}m lid off)`;
+    const text = `# Ferment Baking Worksheet
 Date: ${session.date}
 Recipe: ${session.title}
 Flour: ${session.totalFlourWeight}g (${session.flour1Name}: ${session.flour1Weight}g, ${session.flour2Name}: ${session.flour2Weight}g)
 Water: ${session.waterWeight}g
-Starter: ${session.starterWeight}g
+Starter: ${session.starterWeight}g (${session.starterHydration}% hydration)
 Salt: ${session.saltWeight}g
 Hydration: ${session.calculatedHydration}%
 
@@ -115,8 +124,8 @@ HANDLING:
 ${session.handlingRounds.map((r) => `- Round ${r.roundNumber} (${r.time}): ${r.type} at ${r.doughTemp || session.endingDoughTemp}°F`).join('\n')}
 
 PROOF & BAKE:
-Cold Retard: ${session.coldRetardHours || 14} hours in fridge
-Bake: 500°F Preheat, 450°F (20m lid on, 20m lid off)
+${proofLine}
+${bakeLine}
 
 ASSESSMENT:
 Outcome: ${session.crumbOutcome || 'Not assessed'}
@@ -314,11 +323,20 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
                       </div>
 
                       <div>
-                        <div className="text-[13px] text-[var(--ink-muted)]">Cold retard and bake</div>
-                        <div className="text-[20px] font-display font-bold text-[var(--ink-primary)] mt-0.5">
-                          {session.coldRetardHours || 14}h in fridge
+                        <div className="text-[13px] text-[var(--ink-muted)]">
+                          {session.proofMode === 'counter' ? 'Final proof and bake' : 'Cold retard and bake'}
                         </div>
-                        <div className="text-[13px] text-[var(--ink-muted)]">450°F (20m lid on, 20m off)</div>
+                        <div className="text-[20px] font-display font-bold text-[var(--ink-primary)] mt-0.5">
+                          {session.proofMode === 'counter'
+                            ? `${session.counterProofHours ?? 2.5}h on counter`
+                            : `${session.coldRetardHours || 14}h in fridge`}
+                        </div>
+                        <div className="text-[13px] text-[var(--ink-muted)]">
+                          {tempUnit === 'F'
+                            ? `${session.bakeTempF || 450}°F`
+                            : `${fahrenheitToCelsius(session.bakeTempF || 450)}°C`}{' '}
+                          ({session.lidOnMinutes || 20}m lid on, {session.lidOffMinutes || 20}m off)
+                        </div>
                       </div>
                     </div>
 
@@ -404,14 +422,15 @@ interface CalibrationInsightsProps {
 }
 
 function CalibrationInsights({ logs, tempUnit }: CalibrationInsightsProps) {
-  if (logs.length === 0) return null;
+  const fridgeLogs = logs.filter(isUserCalibratableFridgeBake);
+  const speed = calibrateSpeedFactor(logs);
+  if (fridgeLogs.length === 0 && speed.samples.length === 0) return null;
 
   const byTempF = new Map<number, { target: number; outcome?: BakeSession['crumbOutcome'] }>();
-  for (const s of [...logs].sort((a, b) => (a.date < b.date ? -1 : 1))) {
+  for (const s of [...fridgeLogs].sort((a, b) => (a.date < b.date ? -1 : 1))) {
     byTempF.set(Math.round(s.endingDoughTemp), { target: s.targetRisePercent, outcome: s.crumbOutcome });
   }
   const rows = [...byTempF.entries()].sort((a, b) => a[0] - b[0]);
-  const speed = calibrateSpeedFactor(logs);
 
   return (
     <Card className="p-5 sm:p-6 space-y-3">

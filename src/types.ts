@@ -95,6 +95,8 @@ export interface BakeSession {
   crumbOutcome?: CrumbOutcome;
   crumbNotes?: string;
   calibrationAdjustmentPercent?: number; // e.g. +15, +10, 0, -10, -15
+  /** Offset from TSJ table applied when this bake began (e.g. +10 if calibrated +85% vs +75% table). */
+  calibrationOffsetPercent?: number;
   status: 'planning' | 'in_progress' | 'completed';
 }
 

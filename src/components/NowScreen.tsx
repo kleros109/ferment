@@ -15,10 +15,11 @@ import { BakeSession, BulkFoldRound, CrumbOutcome, TempUnit } from '../types';
 import {
   calculateDomeVolume,
   calculateTargetVolume,
+  estimateStartingVolumeFromDough,
   fahrenheitToCelsius,
   getCalibratedTargetRise,
   getCalibrationDelta,
-  getGuideForTemperature,
+  resolveTargetRiseForDoughTemp,
 } from '../utils/fermentCalculations';
 import { elapsedSinceMix, formatClockTime, formatDuration, formatElapsed } from '../utils/time';
 import { BULK_O_MATIC_CRITERIA, CRUMB_DIAGNOSIS_DATA } from '../data/sourdoughData';
@@ -48,6 +49,7 @@ type MeasureMode = 'flat' | 'domed';
 interface NowScreenProps {
   session: BakeSession;
   setSession: Dispatch<SetStateAction<BakeSession>>;
+  logs?: BakeSession[];
   tempUnit: TempUnit;
   runtime: BakeRuntimeController;
   onSaveToLog: (session: BakeSession) => void;
@@ -81,6 +83,7 @@ function shiftClockTime(clockStr: string, deltaMinutes: number): string {
 export function NowScreen({
   session,
   setSession,
+  logs = [],
   tempUnit,
   runtime,
   onSaveToLog,
@@ -135,8 +138,9 @@ export function NowScreen({
   };
 
   /**
-   * For fridge cold retard, dough temp sets target rise from Tom's table.
-   * For counter final proof, target rise stays anchored to flour protein.
+   * For fridge cold retard, dough temp updates target rise while preserving your
+   * logged or active calibration offset. For counter final proof, target rise
+   * stays anchored to flour protein.
    */
   const applyDoughTemp = (next: Measurement) => {
     setSession((prev) => {
@@ -147,13 +151,22 @@ export function NowScreen({
       if (prev.proofMode === 'counter') {
         return { ...prev, endingDoughTemp: clamped };
       }
-      const guide = getGuideForTemperature(clamped);
+      const resolved = resolveTargetRiseForDoughTemp(logs, clamped, prev.calibrationOffsetPercent ?? 0);
       return {
         ...prev,
         endingDoughTemp: clamped,
-        targetRisePercent: guide.targetRise,
-        targetVolumeMl: calculateTargetVolume(prev.startingVolumeMl, guide.targetRise, 50).rounded,
+        targetRisePercent: resolved.targetRise,
+        targetVolumeMl: calculateTargetVolume(prev.startingVolumeMl, resolved.targetRise, 50).rounded,
+        calibrationOffsetPercent: resolved.offsetFromTable,
       };
+    });
+  };
+
+  const setFridgeTemp = (next: Measurement) => {
+    setSession((prev) => {
+      const current = prev.fridgeTempF ?? 39;
+      const clamped = Math.min(46, Math.max(34, Math.round(typeof next === 'function' ? next(current) : next)));
+      return { ...prev, fridgeTempF: clamped };
     });
   };
 
@@ -324,7 +337,9 @@ export function NowScreen({
       ? isCounterProof
         ? 'Proof shaped dough on the counter until a gentle poke springs back slowly halfway.'
         : 'Shaped dough finishes fermenting slowly in the fridge at 37-39°F (3-4°C).'
-      : BAKE_STEPS[step - 1].hint;
+      : step === 7 && isCounterProof
+        ? 'Preheat the Dutch oven 30-45 min, score, and bake once counter proof is ready.'
+        : BAKE_STEPS[step - 1].hint;
 
   const nextEvent =
     step === 1
@@ -396,6 +411,13 @@ export function NowScreen({
   ];
 
   const mixSheetRows: [string, string][] = [...fermentolyseRows, ['Salt', `${session.saltWeight} g`]];
+
+  const totalDoughG = Math.round(
+    session.totalFlourWeight + session.waterWeight + session.starterWeight + session.saltWeight
+  );
+  const estimatedStartingMl = estimateStartingVolumeFromDough(totalDoughG);
+  const hasCalibrationOffset = !isCounterProof && (session.calibrationOffsetPercent ?? 0) !== 0;
+  const fridgeTempF = session.fridgeTempF ?? 39;
 
   return (
     <div className="max-w-lg mx-auto space-y-4">
@@ -654,7 +676,7 @@ export function NowScreen({
               caption={
                 isCounterProof
                   ? `Counter proof target +${session.targetRisePercent}%, cutoff ${cutoffMl} mL`
-                  : `Target rise +${session.targetRisePercent}%, cutoff ${cutoffMl} mL`
+                  : `Target rise +${session.targetRisePercent}%${hasCalibrationOffset ? ' (calibrated)' : ''}, cutoff ${cutoffMl} mL`
               }
               onDecrease={() => applyDoughTemp((current) => current - 1)}
               onIncrease={() => applyDoughTemp((current) => current + 1)}
@@ -675,7 +697,7 @@ export function NowScreen({
               <ReadoutRow
                 value={`${startVolumeMl}`}
                 unit="mL"
-                caption={`${session.totalFlourWeight} g flour is roughly ${Math.round(session.totalFlourWeight * 1.5)} mL`}
+                caption={`~${totalDoughG} g dough is roughly ${estimatedStartingMl} mL`}
                 onDecrease={() => setStartingVolume((current) => current - VOLUME_STEP_ML)}
                 onIncrease={() => setStartingVolume((current) => current + VOLUME_STEP_ML)}
               />
@@ -689,7 +711,7 @@ export function NowScreen({
                 caption={
                   isCounterProof
                     ? `Counter proof: +${session.targetRisePercent}% target rise`
-                    : `Two-factor table: +${session.targetRisePercent}% rise at this temperature`
+                    : `${hasCalibrationOffset ? 'Calibrated target' : 'Two-factor table'}: +${session.targetRisePercent}% rise at this temperature`
                 }
                 onDecrease={() => applyDoughTemp((current) => current - 1)}
                 onIncrease={() => applyDoughTemp((current) => current + 1)}
@@ -900,7 +922,7 @@ export function NowScreen({
               <ReadoutRow
                 value={`${session.coldRetardHours || 14}`}
                 unit="h"
-                caption={`Fridge at ${showTemp(session.fridgeTempF || 39)}`}
+                caption="8-16 hours proof similarly once core hits 39°F (4°C)"
                 onDecrease={() => setRetardHours((current) => current - 1)}
                 onIncrease={() => setRetardHours((current) => current + 1)}
               />
@@ -913,6 +935,39 @@ export function NowScreen({
                 onValueChange={setRetardHours}
                 aria-label="Cold retard hours"
               />
+              <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-medium text-[var(--ink-muted)]">Fridge temperature</span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label="Decrease fridge temperature"
+                      onClick={() => setFridgeTemp((current) => current - 1)}
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </Button>
+                    <span className="text-[15px] font-semibold tabular-nums min-w-[3.5rem] text-center text-[var(--ink-primary)]">
+                      {showTemp(fridgeTempF)}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label="Increase fridge temperature"
+                      onClick={() => setFridgeTemp((current) => current + 1)}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+                {fridgeTempF >= 41 && (
+                  <p className="text-[13px] font-medium text-[var(--ink-primary)] bg-[var(--surface-subtle)] rounded-xl p-3">
+                    Fridge above {showTemp(40)}: yeast stays active all night. Chill colder or cut bulk earlier next time.
+                  </p>
+                )}
+              </div>
               <Button
                 type="button"
                 size="lg"
@@ -1009,9 +1064,13 @@ export function NowScreen({
               </div>
               <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">
                 {session.crumbOutcome === 'perfect'
-                  ? 'Locked in. Plan will reuse this target at the same dough temperature.'
+                  ? isCounterProof
+                    ? 'Locked in. Keep this bulk target and counter proof duration next time.'
+                    : 'Locked in. Plan will reuse this target at the same dough temperature.'
                   : session.crumbOutcome
-                    ? `Keep everything else identical and move target ${calibrationDelta > 0 ? 'up' : 'down'} ${Math.abs(calibrationDelta)}%. Plan will apply this automatically next time.`
+                    ? isCounterProof
+                      ? `Adjust bulk target ${calibrationDelta > 0 ? 'up' : 'down'} ${Math.abs(calibrationDelta)}% or tune counter proof duration next time.`
+                      : `Keep everything else identical and move target ${calibrationDelta > 0 ? 'up' : 'down'} ${Math.abs(calibrationDelta)}%. Plan will apply this automatically next time.`
                     : 'Pick a crumb outcome in step 8 for calibration guidance.'}
               </p>
             </div>

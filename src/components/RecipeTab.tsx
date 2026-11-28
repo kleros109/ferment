@@ -2,6 +2,8 @@ import { useState, useMemo } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { calculateTrueHydration, calculateStartingVolumeFromFlour } from '../utils/fermentCalculations';
 import { VESSEL_RECOMMENDATIONS } from '../data/sourdoughData';
+import { BASE_RECIPE } from '../utils/recipe';
+import { usePersistentState } from '../lib/usePersistentState';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { SegmentedControl } from './ui/segmented-control';
@@ -12,27 +14,34 @@ interface RecipeTabProps {
 
 export function RecipeTab({ onLoadRecipeIntoCalculator }: RecipeTabProps) {
   const [loafCount, setLoafCount] = useState<number>(1);
-  const [flour1Pct] = useState<number>(90);
-  const [flour2Pct] = useState<number>(10);
-  const [waterPct] = useState<number>(75);
-  const [starterPct] = useState<number>(20);
-  const [saltPct] = useState<number>(2);
+  const [wholeWheatPct] = usePersistentState<number>('ferment_whole_wheat_pct', BASE_RECIPE.wholeWheatPct);
+  const [starterHydrationPct] = usePersistentState<number>(
+    'ferment_starter_hydration_pct',
+    BASE_RECIPE.starterHydrationPct
+  );
+  const [saltPct] = usePersistentState<number>('ferment_salt_pct', BASE_RECIPE.saltPct);
+  const [baseWaterG] = usePersistentState<number>('ferment_base_water_g', BASE_RECIPE.baseWaterG);
+  const [baseFlourG] = usePersistentState<number>('ferment_base_flour_g', BASE_RECIPE.baseFlourG);
 
-  const baseFlourGrams = 500;
-  const totalFlourGrams = baseFlourGrams * loafCount;
+  const flour2Pct = wholeWheatPct;
+  const flour1Pct = Math.max(0, 100 - flour2Pct);
+  const waterPct = baseFlourG > 0 ? Math.round((baseWaterG / baseFlourG) * 100) : 75;
+  const starterPct = BASE_RECIPE.baseStarterPct;
+
+  const totalFlourGrams = baseFlourG * loafCount;
 
   const flour1Grams = Math.round((totalFlourGrams * flour1Pct) / 100);
   const flour2Grams = Math.round((totalFlourGrams * flour2Pct) / 100);
-  const waterGrams = Math.round((totalFlourGrams * waterPct) / 100);
+  const waterGrams = Math.round(baseWaterG * loafCount);
   const starterGrams = Math.round((totalFlourGrams * starterPct) / 100);
-  const saltGrams = Math.round((totalFlourGrams * saltPct) / 100);
-  const totalDoughGrams = totalFlourGrams + waterGrams + starterGrams + saltGrams;
+  const saltGrams = Math.round(((totalFlourGrams * saltPct) / 100) * 10) / 10;
+  const totalDoughGrams = Math.round(totalFlourGrams + waterGrams + starterGrams + saltGrams);
 
   const startingVolumeMl = calculateStartingVolumeFromFlour(totalFlourGrams);
 
   const hydration = useMemo(() => {
-    return calculateTrueHydration(totalFlourGrams, waterGrams, starterGrams, 100);
-  }, [totalFlourGrams, waterGrams, starterGrams]);
+    return calculateTrueHydration(totalFlourGrams, waterGrams, starterGrams, starterHydrationPct);
+  }, [totalFlourGrams, waterGrams, starterGrams, starterHydrationPct]);
 
   const vesselRec = useMemo(() => {
     return (
@@ -126,14 +135,14 @@ export function RecipeTab({ onLoadRecipeIntoCalculator }: RecipeTabProps) {
                     <td className="py-3 pl-3 text-right font-semibold text-[var(--ink-primary)]">{waterGrams} g</td>
                   </tr>
                   <tr>
-                    <td className="py-3 pr-3 font-medium text-[var(--ink-primary)]">Starter (100% hydration)</td>
+                    <td className="py-3 pr-3 font-medium text-[var(--ink-primary)]">Starter ({starterHydrationPct}% hydration)</td>
                     <td className="py-3 px-3 text-[var(--ink-muted)]">{starterPct}%</td>
                     <td className="py-3 pl-3 text-right font-semibold text-[var(--ink-primary)]">{starterGrams} g</td>
                   </tr>
                   <tr>
                     <td className="py-3 pr-3 font-medium text-[var(--ink-primary)]">Salt</td>
-                    <td className="py-3 px-3 text-[var(--ink-muted)]">{saltPct}%</td>
-                    <td className="py-3 pl-3 text-right font-semibold text-[var(--ink-primary)]">{saltGrams} g</td>
+                    <td className="py-3 px-3 text-[var(--ink-muted)]">{saltPct.toFixed(1)}%</td>
+                    <td className="py-3 pl-3 text-right font-semibold text-[var(--ink-primary)]">{saltGrams.toFixed(1)} g</td>
                   </tr>
                 </tbody>
               </table>
@@ -181,7 +190,7 @@ export function RecipeTab({ onLoadRecipeIntoCalculator }: RecipeTabProps) {
                 </div>
               </div>
               <p className="text-[13px] text-[var(--ink-muted)]">
-                100% hydration starter adds {hydration.starterWater} g water and {hydration.starterFlour} g flour.
+                {starterHydrationPct}% hydration starter adds {hydration.starterWater} g water and {hydration.starterFlour} g flour (synced with Plan Fine-tune).
               </p>
             </CardContent>
           </Card>

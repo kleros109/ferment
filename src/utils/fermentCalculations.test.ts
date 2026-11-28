@@ -2,8 +2,11 @@ import { describe, expect, it } from 'bun:test';
 import {
   calculateDomeVolume,
   calibrateTargetRiseForTemp,
+  estimateStartingVolumeFromDough,
   getCalibratedTargetRise,
   getCalibrationDelta,
+  isUserCalibratableFridgeBake,
+  resolveTargetRiseForDoughTemp,
 } from './fermentCalculations';
 import type { BakeSession } from '../types';
 
@@ -84,5 +87,45 @@ describe('calculateDomeVolume', () => {
   it('averages wall low point and dome crown apex', () => {
     expect(calculateDomeVolume(1150, 1350)).toBe(1250);
     expect(calculateDomeVolume(1200, 1200)).toBe(1200);
+  });
+});
+
+describe('resolveTargetRiseForDoughTemp', () => {
+  it('preserves active calibration offset when nudging temp without a log at the new temp', () => {
+    // At 70F table is 75%; with +10% offset at 68F (table 85%), stays 95%
+    const res = resolveTargetRiseForDoughTemp([], 68, 10);
+    expect(res.targetRise).toBe(95);
+    expect(res.offsetFromTable).toBe(10);
+    expect(res.calibrated).toBe(true);
+  });
+
+  it('prefers a matching logged fridge calibration over fallback offset', () => {
+    const logged = makeSession({
+      id: 'b-72',
+      date: '2026-11-22',
+      endingDoughTemp: 72,
+      targetRisePercent: 65,
+      crumbOutcome: 'overproofed',
+    });
+    const res = resolveTargetRiseForDoughTemp([logged], 72, 10);
+    expect(res.targetRise).toBe(55);
+    expect(res.offsetFromTable).toBe(-10);
+    expect(res.calibrated).toBe(true);
+  });
+
+  it('ignores sample and counter logs in isUserCalibratableFridgeBake', () => {
+    expect(isUserCalibratableFridgeBake(makeSession({ id: 'bake-sample-1' }))).toBe(false);
+    expect(isUserCalibratableFridgeBake(makeSession({ proofMode: 'counter' }))).toBe(false);
+    expect(isUserCalibratableFridgeBake(makeSession({ status: 'in_progress' }))).toBe(false);
+    expect(isUserCalibratableFridgeBake(makeSession())).toBe(true);
+  });
+});
+
+describe('estimateStartingVolumeFromDough', () => {
+  it('keeps starting volume stable across starter percentages for fixed-weight dough', () => {
+    // 20% starter house baseline = 985 g; 5% starter = 987 g -> both ~750 mL
+    expect(estimateStartingVolumeFromDough(985)).toBe(750);
+    expect(estimateStartingVolumeFromDough(987)).toBe(750);
+    expect(estimateStartingVolumeFromDough(1970)).toBe(1500);
   });
 });

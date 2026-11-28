@@ -14,6 +14,7 @@ import { usePersistentState } from './lib/usePersistentState';
 import { BakeSession, ProofMode, TempUnit } from './types';
 import {
   calculateTargetVolume,
+  calibrateTargetRiseForTemp,
   fahrenheitToCelsius,
   getCalibratedTargetRise,
   getGuideForTemperature,
@@ -274,6 +275,7 @@ export default function App() {
     recipe: Recipe;
     hydrationPct: number;
     starterHydrationPct: number;
+    calibrationOffsetPercent?: number;
   }) => {
     const r = data.recipe;
     const bread = Math.round(r.breadFlourG);
@@ -304,6 +306,7 @@ export default function App() {
       startingVolumeMl: data.startingVolumeMl,
       targetRisePercent: data.targetRisePercent,
       targetVolumeMl: data.targetVolumeMl,
+      calibrationOffsetPercent: data.calibrationOffsetPercent ?? 0,
       actualEndingVolumeMl: undefined,
       isDomed: false,
       domeLowPointMl: undefined,
@@ -399,6 +402,7 @@ export default function App() {
   const handleCalibrateNewBake = (prevSession: BakeSession) => {
     const calibratedRise = getCalibratedTargetRise(prevSession.targetRisePercent, prevSession.crumbOutcome);
     const targetCalc = calculateTargetVolume(prevSession.startingVolumeMl, calibratedRise, 50);
+    const tableRise = getGuideForTemperature(prevSession.endingDoughTemp).targetRise;
 
     const newSession: BakeSession = {
       ...prevSession,
@@ -408,6 +412,7 @@ export default function App() {
       saltAddedTime: undefined,
       targetRisePercent: calibratedRise,
       targetVolumeMl: targetCalc.rounded,
+      calibrationOffsetPercent: prevSession.proofMode === 'counter' ? 0 : calibratedRise - tableRise,
       actualEndingVolumeMl: undefined,
       isDomed: false,
       domeLowPointMl: undefined,
@@ -428,7 +433,10 @@ export default function App() {
   // Shared state for Plan and Water Temp (DDT) screens.
   // Default Bread Code model: dough temp equals kitchen room temp (room-temp water).
   const [roomTempF, setRoomTempF] = usePersistentState<number>('ferment_room_temp_f', 70);
-  const [customDdt, setCustomDdt] = useState<{ doughTempF: number; waterTempF: number } | null>(null);
+  const [customDdt, setCustomDdt] = usePersistentState<{ doughTempF: number; waterTempF: number } | null>(
+    'ferment_custom_ddt',
+    null
+  );
   const [calculatorFlourGrams, setCalculatorFlourGrams] = useState<number>(500);
   const [calculatorStartingVolumeMl, setCalculatorStartingVolumeMl] = useState<number>(750);
   const [ddtAppliedNotice, setDdtAppliedNotice] = useState<string | null>(null);
@@ -535,7 +543,11 @@ export default function App() {
                 setCustomDdt({ doughTempF: roundedDdt, waterTempF: roundedWater });
               }
               const displayVal = tempUnit === 'F' ? `${roundedDdt}°F` : `${fahrenheitToCelsius(roundedDdt)}°C`;
-              setDdtAppliedNotice(`Applied ${displayVal} as target dough temperature. Target rise set to ${getGuideForTemperature(roundedDdt).targetRise}%.`);
+              const loggedCal = calibrateTargetRiseForTemp(logs, roundedDdt);
+              const nextRise = loggedCal ? loggedCal.targetRise : getGuideForTemperature(roundedDdt).targetRise;
+              setDdtAppliedNotice(
+                `Applied ${displayVal} as target dough temperature. Fridge target rise set to +${nextRise}%${loggedCal ? ' (calibrated)' : ''}.`
+              );
               setTimeout(() => setDdtAppliedNotice(null), 6000);
               setCurrentTab('plan');
             }}
@@ -546,6 +558,7 @@ export default function App() {
           <NowScreen
             session={activeSession}
             setSession={setActiveSession}
+            logs={logs}
             tempUnit={tempUnit}
             runtime={runtime}
             onSaveToLog={handleSaveToLog}
@@ -561,6 +574,7 @@ export default function App() {
           <ActiveTrackerTab
             session={activeSession}
             setSession={setActiveSession}
+            logs={logs}
             tempUnit={tempUnit}
             runtime={runtime}
             onSaveToLog={handleSaveToLog}
@@ -574,7 +588,16 @@ export default function App() {
           <BulkOMaticTab
             session={activeSession}
             setSession={setActiveSession}
-            onProceedToShape={() => setCurrentTab('bake')}
+            onProceedToShape={() => {
+              setActiveSession((prev) => ({
+                ...prev,
+                bulkEndTime:
+                  prev.bulkEndTime ||
+                  new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              }));
+              if (runtime.step < 5) runtime.setStep(5);
+              setCurrentTab('bake');
+            }}
           />
         )}
 
@@ -646,7 +669,16 @@ export default function App() {
         >
           The Sourdough Journey
         </a>{' '}
-        by Tom Cucuzza
+        (Tom Cucuzza) and{' '}
+        <a
+          href="https://www.the-sourdough-framework.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[var(--ink-primary)] underline-offset-4 hover:underline"
+        >
+          The Bread Code
+        </a>{' '}
+        (Hendrik Kleinwächter)
       </footer>
     </div>
   );
