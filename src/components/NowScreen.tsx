@@ -54,6 +54,7 @@ interface NowScreenProps {
   onOpenSteps: () => void;
   onOpenCheck?: () => void;
   onStartNewBake: () => void;
+  onResetBake?: () => void;
   onAbandonBake?: () => void;
 }
 
@@ -86,6 +87,7 @@ export function NowScreen({
   onOpenSteps,
   onOpenCheck,
   onStartNewBake,
+  onResetBake,
   onAbandonBake,
 }: NowScreenProps) {
   const [foldType, setFoldType] = useState<BulkFoldRound['type']>('Stretch and Fold');
@@ -1054,37 +1056,65 @@ export function NowScreen({
         </p>
       )}
 
-      {/* Quiet two-tap discard action for accidental bakes */}
-      {onAbandonBake && (
-        <div className="pt-2 text-center">
+      {/* Two-step clear / restart bake action */}
+      {(onAbandonBake || onResetBake) && (
+        <div className="pt-2">
           {!confirmDiscard ? (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="default"
+              className="w-full h-11 text-[var(--ink-secondary)]"
               onClick={() => setConfirmDiscard(true)}
-              className="text-[13px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors duration-150 cursor-pointer py-1"
             >
-              Discard bake
-            </button>
+              <RotateCcw className="w-4 h-4" />
+              Clear bake &amp; start over
+            </Button>
           ) : (
-            <div className="inline-flex items-center gap-3 px-4 py-2 rounded-xl bg-[var(--surface-subtle)] text-[13px]">
-              <span className="text-[var(--ink-secondary)]">Discard without saving?</span>
-              <button
-                type="button"
-                onClick={() => setConfirmDiscard(false)}
-                className="font-semibold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmDiscard(false);
-                  onAbandonBake();
-                }}
-                className="font-semibold text-[var(--ink-primary)] underline underline-offset-4 cursor-pointer"
-              >
-                Discard
-              </button>
+            <div className="rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-card)] p-4 space-y-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[15px] font-semibold text-[var(--ink-primary)]">Start over?</span>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDiscard(false)}
+                  className="text-[13px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+              <p className="text-[13px] text-[var(--ink-muted)] leading-snug">
+                Reset this bake to step 1 with the same recipe, or clear it and go back to Plan.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {onResetBake && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="default"
+                    className="h-11"
+                    onClick={() => {
+                      setConfirmDiscard(false);
+                      onResetBake();
+                    }}
+                  >
+                    Reset to step 1
+                  </Button>
+                )}
+                {onAbandonBake && (
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="default"
+                    className="h-11"
+                    onClick={() => {
+                      setConfirmDiscard(false);
+                      onAbandonBake();
+                    }}
+                  >
+                    Clear &amp; plan new
+                  </Button>
+                )}
+              </div>
             </div>
           )}
         </div>

@@ -316,15 +316,43 @@ export default function App() {
     setCurrentTab(mobileBakeTab());
   };
 
-  // Handler: Abandon / discard an active bake without saving to log
+  // Handler: Abandon / clear an active bake without saving and return to Plan
   const handleAbandonBake = () => {
     setActiveSession({
       ...DEFAULT_ACTIVE_SESSION,
       id: `bake-${Date.now()}`,
       date: new Date().toISOString().split('T')[0],
       mixTime: '',
+      saltAddedTime: undefined,
+      handlingRounds: [],
+      checkedBulkCriteria: [],
       status: 'planning',
     });
+    setCurrentTab('plan');
+  };
+
+  // Handler: Restart the current bake from Step 1, keeping recipe & targets
+  const handleResetBake = () => {
+    setActiveSession((prev) => ({
+      ...prev,
+      id: `bake-${Date.now()}`,
+      date: new Date().toISOString().split('T')[0],
+      mixTime: '',
+      saltAddedTime: undefined,
+      endingDoughTemp: prev.initialDoughTemp,
+      actualEndingVolumeMl: undefined,
+      isDomed: false,
+      domeLowPointMl: undefined,
+      domeHighPointMl: undefined,
+      checkedBulkCriteria: [],
+      handlingRounds: [],
+      bulkEndTime: undefined,
+      crumbOutcome: undefined,
+      calibrationAdjustmentPercent: undefined,
+      crumbNotes: undefined,
+      status: 'in_progress',
+    }));
+    setCurrentTab('bake');
   };
 
   // Handler: Export full bake log as JSON download
@@ -524,6 +552,7 @@ export default function App() {
             onOpenSteps={() => setCurrentTab('tracker')}
             onOpenCheck={() => setCurrentTab('bulk-o-matic')}
             onStartNewBake={() => setCurrentTab('plan')}
+            onResetBake={handleResetBake}
             onAbandonBake={handleAbandonBake}
           />
         )}
@@ -536,6 +565,8 @@ export default function App() {
             runtime={runtime}
             onSaveToLog={handleSaveToLog}
             onOpenBulkOMatic={() => setCurrentTab('bulk-o-matic')}
+            onResetBake={handleResetBake}
+            onAbandonBake={handleAbandonBake}
           />
         )}
 

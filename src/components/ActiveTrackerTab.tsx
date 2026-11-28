@@ -37,6 +37,8 @@ interface ActiveTrackerTabProps {
   runtime: BakeRuntimeController;
   onSaveToLog: (session: BakeSession) => void;
   onOpenBulkOMatic: () => void;
+  onResetBake?: () => void;
+  onAbandonBake?: () => void;
 }
 
 type TimerQuickPreset = 'fold' | 'rest' | 'steam';
@@ -48,6 +50,8 @@ export function ActiveTrackerTab({
   runtime,
   onSaveToLog,
   onOpenBulkOMatic,
+  onResetBake,
+  onAbandonBake,
 }: ActiveTrackerTabProps) {
   const currentStep = runtime.step;
   const setCurrentStep = runtime.setStep;
@@ -56,6 +60,7 @@ export function ActiveTrackerTab({
   const [roundTempF, setRoundTempF] = useState<number>(session.endingDoughTemp || 75);
   const [roundNote, setRoundNote] = useState<string>('');
   const [quickPreset, setQuickPreset] = useState<TimerQuickPreset>('fold');
+  const [confirmClear, setConfirmClear] = useState<boolean>(false);
 
   const [currentCheckVolume, setCurrentCheckVolume] = useState<number>(
     session.actualEndingVolumeMl || session.startingVolumeMl
@@ -1015,6 +1020,63 @@ export function ActiveTrackerTab({
           </Card>
         </div>
       </div>
+
+      {session.status === 'in_progress' && (onResetBake || onAbandonBake) && (
+        <div className="pt-2 border-t border-[var(--border-hairline)]">
+          {!confirmClear ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="default"
+              className="text-[var(--ink-secondary)]"
+              onClick={() => setConfirmClear(true)}
+            >
+              <RotateCcw className="w-4 h-4" />
+              Clear bake &amp; start over
+            </Button>
+          ) : (
+            <div className="rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-card)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="text-[15px] font-semibold text-[var(--ink-primary)]">Start over?</div>
+                <p className="text-[13px] text-[var(--ink-muted)]">
+                  Reset to step 1 with the same recipe, or clear this bake and return to Plan.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmClear(false)}>
+                  Cancel
+                </Button>
+                {onResetBake && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setConfirmClear(false);
+                      onResetBake();
+                    }}
+                  >
+                    Reset to step 1
+                  </Button>
+                )}
+                {onAbandonBake && (
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    onClick={() => {
+                      setConfirmClear(false);
+                      onAbandonBake();
+                    }}
+                  >
+                    Clear &amp; plan new
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
