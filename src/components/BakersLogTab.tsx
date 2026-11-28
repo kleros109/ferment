@@ -296,7 +296,10 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
                         <div className="text-[20px] font-display font-bold text-[var(--ink-primary)] mt-0.5">
                           {session.startingVolumeMl} mL
                         </div>
-                        <div className="text-[13px] text-[var(--ink-muted)]">Mixed at {session.mixTime}</div>
+                        <div className="text-[13px] text-[var(--ink-muted)]">
+                          Mixed at {session.mixTime}
+                          {session.saltAddedTime ? ` · Salt at ${session.saltAddedTime}` : ''}
+                        </div>
                       </div>
 
                       <div>

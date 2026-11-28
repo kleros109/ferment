@@ -275,14 +275,14 @@ export function ActiveTrackerTab({
               <CardContent className="p-5 sm:p-6 space-y-5">
                 <div>
                   <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
-                    1. Mix and measure starting volume
+                    1. Mix, 30 min fermentolyse, and add salt
                   </h2>
                   <p className="text-[15px] text-[var(--ink-muted)] mt-1">
-                    Transfer mixed dough into a straight-sided measuring vessel and level the surface.
+                    Mix flour, water, and starter first (starting the bulk clock). Rest 30 minutes, then mix in {session.saltWeight} g salt.
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--border-hairline)]">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-[var(--border-hairline)]">
                   <div>
                     <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
                       Mix started time
@@ -291,6 +291,17 @@ export function ActiveTrackerTab({
                       type="time"
                       value={session.mixTime}
                       onChange={(e) => setSession((prev) => ({ ...prev, mixTime: e.target.value }))}
+                      className="tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
+                      Salt added time
+                    </label>
+                    <Input
+                      type="time"
+                      value={session.saltAddedTime || ''}
+                      onChange={(e) => setSession((prev) => ({ ...prev, saltAddedTime: e.target.value || undefined }))}
                       className="tabular-nums"
                     />
                   </div>
@@ -343,7 +354,15 @@ export function ActiveTrackerTab({
                   Rule of thumb: 500 g flour at 75% hydration starts near 750 mL (~1.5× dry flour weight).
                 </p>
 
-                <div className="flex justify-end pt-2 border-t border-[var(--border-hairline)]">
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-hairline)]">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => runtime.startTimer(30, 'Fermentolyse: add salt')}
+                  >
+                    Start 30m fermentolyse timer
+                  </Button>
                   <Button type="button" onClick={() => setCurrentStep(2)}>
                     Continue to folds
                     <ChevronRight className="w-4 h-4" />

@@ -73,6 +73,7 @@ export interface BakeSession {
 
   // Timing
   mixTime: string;
+  saltAddedTime?: string;
   handlingRounds: BulkFoldRound[];
   bulkEndTime?: string;
   totalFermentDuration?: string;

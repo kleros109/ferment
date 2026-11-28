@@ -229,14 +229,24 @@ export function NowScreen({
     });
   };
 
-  const startBulkClock = () => {
+  const startFermentolyse = () => {
     const stamped = clockMinutesAgo(mixOffsetMin);
     setSession((prev) => ({
       ...prev,
       date: new Date(Date.now() - mixOffsetMin * 60_000).toISOString().split('T')[0],
       mixTime: stamped,
+      saltAddedTime: undefined,
     }));
-    runtime.startTimer(Math.max(1, 30 - mixOffsetMin), 'Next stretch & fold');
+    runtime.startTimer(Math.max(1, 30 - mixOffsetMin), 'Fermentolyse: add salt');
+  };
+
+  const confirmSaltAdded = () => {
+    const nowTime = clockMinutesAgo(0);
+    setSession((prev) => ({
+      ...prev,
+      saltAddedTime: nowTime,
+    }));
+    runtime.startTimer(30, 'Next stretch & fold');
     runtime.nextStep();
   };
 
@@ -316,9 +326,11 @@ export function NowScreen({
 
   const nextEvent =
     step === 1
-      ? session.mixTime
-        ? `Bulk clock running from ${session.mixTime}`
-        : 'Weigh ingredients and mix in starter'
+      ? !session.mixTime
+        ? 'Mix flour, water, and starter (hold back salt)'
+        : !session.saltAddedTime
+          ? `Fermentolyse 30 min, then mix in ${session.saltWeight} g salt`
+          : `Salt added at ${session.saltAddedTime}, ready for folds`
       : step === 2
         ? `Fold round ${session.handlingRounds.length + 1}, every 30 min`
         : step === 3
@@ -367,7 +379,7 @@ export function NowScreen({
     session.useRoomTempWater === true ||
     (session.waterTempF !== undefined && Math.round(session.waterTempF) === Math.round(session.initialDoughTemp));
 
-  const mixSheetRows: [string, string][] = [
+  const fermentolyseRows: [string, string][] = [
     [session.flour1Name || 'Bread flour', `${session.flour1Weight} g`],
     ...(session.flour2Weight > 0 ? ([[session.flour2Name || 'Whole wheat', `${session.flour2Weight} g`]] as [string, string][]) : []),
     [
@@ -379,8 +391,9 @@ export function NowScreen({
       `${session.waterWeight} g`,
     ],
     [`Starter (${session.starterHydration}%)`, `${session.starterWeight} g`],
-    ['Salt', `${session.saltWeight} g`],
   ];
+
+  const mixSheetRows: [string, string][] = [...fermentolyseRows, ['Salt', `${session.saltWeight} g`]];
 
   return (
     <div className="max-w-lg mx-auto space-y-4">
@@ -502,46 +515,65 @@ export function NowScreen({
       <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] p-5 space-y-4">
         {step === 1 && (
           <>
-            {/* Mix sheet: scaled ingredients + water temp right at the scale */}
-            <div className="space-y-2">
-              <div className="flex items-baseline justify-between">
-                <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">Mix sheet</h3>
-                <span className="text-[13px] text-[var(--ink-muted)] tabular-nums">
-                  {session.calculatedHydration}% hydration
-                </span>
-              </div>
-              <div className="divide-y divide-[var(--border-hairline)] rounded-xl bg-[var(--surface-subtle)] px-4">
-                {mixSheetRows.map(([label, amount]) => (
-                  <div key={label} className="flex items-center justify-between py-2 text-[15px]">
-                    <span className="text-[var(--ink-secondary)]">{label}</span>
-                    <span className="font-semibold tabular-nums text-[var(--ink-primary)]">{amount}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
             {!session.mixTime ? (
-              <div className="space-y-3 pt-2 border-t border-[var(--border-hairline)]">
-                <div className="text-[13px] text-[var(--ink-muted)]">When did starter hit the flour?</div>
-                <SegmentedControl<number>
-                  ariaLabel="When starter was mixed in"
-                  size="sm"
-                  options={[
-                    { value: 0, label: 'Now' },
-                    { value: 15, label: '15m ago' },
-                    { value: 30, label: '30m ago' },
-                    { value: 45, label: '45m ago' },
-                  ]}
-                  value={mixOffsetMin}
-                  onChange={setMixOffsetMin}
-                />
-                <Button type="button" size="lg" className="w-full h-14" onClick={startBulkClock}>
-                  {mixOffsetMin === 0 ? 'Starter mixed, start bulk clock' : `Start clock (${mixOffsetMin}m ago)`}
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-3 pt-2 border-t border-[var(--border-hairline)]">
-                <div className="flex items-center justify-between gap-2">
+              <>
+                {/* Phase 1A: Mix flour, water, and starter; hold back salt */}
+                <div className="space-y-2">
+                  <div className="flex items-baseline justify-between">
+                    <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">Mix now (fermentolyse)</h3>
+                    <span className="text-[13px] text-[var(--ink-muted)] tabular-nums">
+                      {session.calculatedHydration}% hydration
+                    </span>
+                  </div>
+                  <div className="divide-y divide-[var(--border-hairline)] rounded-xl bg-[var(--surface-subtle)] px-4">
+                    {fermentolyseRows.map(([label, amount]) => (
+                      <div key={label} className="flex items-center justify-between py-2 text-[15px]">
+                        <span className="text-[var(--ink-secondary)]">{label}</span>
+                        <span className="font-semibold tabular-nums text-[var(--ink-primary)]">{amount}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-2.5 rounded-xl border border-dashed border-[var(--border-hairline)] text-[15px]">
+                    <span className="text-[var(--ink-muted)]">Hold back for 30 min: salt</span>
+                    <span className="font-semibold tabular-nums text-[var(--ink-primary)]">{session.saltWeight} g</span>
+                  </div>
+                </div>
+
+                <div className="space-y-3 pt-2 border-t border-[var(--border-hairline)]">
+                  <div className="text-[13px] text-[var(--ink-muted)]">When did starter hit the flour?</div>
+                  <SegmentedControl<number>
+                    ariaLabel="When starter was mixed in"
+                    size="sm"
+                    options={[
+                      { value: 0, label: 'Now' },
+                      { value: 15, label: '15m ago' },
+                      { value: 30, label: '30m ago' },
+                      { value: 45, label: '45m ago' },
+                    ]}
+                    value={mixOffsetMin}
+                    onChange={setMixOffsetMin}
+                  />
+                  <Button type="button" size="lg" className="w-full h-14" onClick={startFermentolyse}>
+                    {mixOffsetMin === 0
+                      ? 'Start 30 min fermentolyse'
+                      : `Start fermentolyse (${mixOffsetMin}m ago)`}
+                  </Button>
+                </div>
+              </>
+            ) : !session.saltAddedTime ? (
+              <>
+                {/* Phase 1B: 30 min fermentolyse running; ready to add salt */}
+                <div className="p-4 rounded-xl bg-[var(--surface-subtle)] space-y-1.5 text-center">
+                  <div className="text-[13px] text-[var(--ink-muted)]">Add after 30 min fermentolyse</div>
+                  <div className="font-display text-[32px] font-bold tabular-nums leading-none text-[var(--ink-primary)]">
+                    {session.saltWeight} <span className="text-[15px] font-semibold text-[var(--ink-muted)]">g salt</span>
+                  </div>
+                  <p className="text-[13px] text-[var(--ink-secondary)]">
+                    Pinch and fold salt thoroughly into the rested dough.
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-hairline)]">
                   <span className="text-[15px] text-[var(--ink-secondary)] tabular-nums">
                     Bulk started at <strong className="text-[var(--ink-primary)]">{session.mixTime}</strong>
                   </span>
@@ -554,10 +586,51 @@ export function NowScreen({
                     </Button>
                   </div>
                 </div>
-                <Button type="button" size="lg" className="w-full h-14" onClick={runtime.nextStep}>
-                  Continue to folds
+
+                <Button type="button" size="lg" className="w-full h-14" onClick={confirmSaltAdded}>
+                  Salt mixed in, begin folds
                 </Button>
-              </div>
+              </>
+            ) : (
+              <>
+                {/* Phase 1C: Completed mix + salt */}
+                <div className="space-y-2">
+                  <div className="flex items-baseline justify-between">
+                    <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">Mix sheet</h3>
+                    <span className="text-[13px] text-[var(--ink-muted)] tabular-nums">
+                      {session.calculatedHydration}% hydration
+                    </span>
+                  </div>
+                  <div className="divide-y divide-[var(--border-hairline)] rounded-xl bg-[var(--surface-subtle)] px-4">
+                    {mixSheetRows.map(([label, amount]) => (
+                      <div key={label} className="flex items-center justify-between py-2 text-[15px]">
+                        <span className="text-[var(--ink-secondary)]">{label}</span>
+                        <span className="font-semibold tabular-nums text-[var(--ink-primary)]">{amount}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-3 pt-2 border-t border-[var(--border-hairline)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[15px] text-[var(--ink-secondary)] tabular-nums">
+                      Mixed <strong className="text-[var(--ink-primary)]">{session.mixTime}</strong> · salt{' '}
+                      <strong className="text-[var(--ink-primary)]">{session.saltAddedTime}</strong>
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button type="button" variant="outline" size="sm" onClick={() => nudgeMixTime(-15)}>
+                        -15m
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" onClick={() => nudgeMixTime(15)}>
+                        +15m
+                      </Button>
+                    </div>
+                  </div>
+                  <Button type="button" size="lg" className="w-full h-14" onClick={runtime.nextStep}>
+                    Continue to folds
+                  </Button>
+                </div>
+              </>
             )}
           </>
         )}

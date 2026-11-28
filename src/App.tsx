@@ -284,6 +284,7 @@ export default function App() {
       date: new Date().toISOString().split('T')[0],
       // Clock starts on Step 1 when starter hits the flour, not while weighing.
       mixTime: '',
+      saltAddedTime: undefined,
       flour1Name: 'Bread flour',
       flour1Weight: bread,
       flour2Name: 'Whole wheat',
@@ -376,6 +377,7 @@ export default function App() {
       id: `bake-${Date.now()}`,
       date: new Date().toISOString().split('T')[0],
       mixTime: '',
+      saltAddedTime: undefined,
       targetRisePercent: calibratedRise,
       targetVolumeMl: targetCalc.rounded,
       actualEndingVolumeMl: undefined,

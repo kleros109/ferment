@@ -21,7 +21,7 @@ export const BAKE_RUNTIME_STORAGE_KEY = 'ferment_bake_runtime';
 
 /** The nine-step sequence every bake surface consumes; index + 1 is the step number. */
 export const BAKE_STEPS = [
-  { title: 'Mix and start bulk', hint: 'Weigh ingredients, mix in starter, and start the bulk clock.' },
+  { title: 'Mix, fermentolyse & salt', hint: 'Mix flour, water, and starter for a 30 min fermentolyse, then work in the salt.' },
   { title: 'Fold rounds', hint: 'Space 3 to 5 fold rounds 30 minutes apart.' },
   { title: 'Vessel mark and temp', hint: 'Move to a straight-sided vessel, probe the center, and mark the cutoff line.' },
   { title: 'Monitor rise and temp', hint: 'Watch volume and dough temp. Cut off when dough hits the mark.' },
@@ -34,7 +34,7 @@ export const BAKE_STEPS = [
 
 export const TOTAL_STEPS = BAKE_STEPS.length;
 export const DEFAULT_TIMER_MINUTES = 30;
-export const DEFAULT_TIMER_LABEL = 'Next Stretch & Fold';
+export const DEFAULT_TIMER_LABEL = 'Fermentolyse: add salt';
 
 /** Background tabs throttle timers; re-sync on visibility instead of trusting ticks. */
 const CLOCK_TICK_MS = 500;
