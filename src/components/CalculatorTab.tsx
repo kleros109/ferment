@@ -343,11 +343,11 @@ export function CalculatorTab({
           <CardContent className="p-5 sm:p-6 divide-y divide-[var(--border-hairline)]">
             <div className="pb-4">
               <Row
-                label={isCustomDdt ? 'Target dough temp' : 'Room & dough temp'}
+                label={isCustomDdt ? 'Target dough temp' : 'Kitchen temp'}
                 tip={
                   isCustomDdt
-                    ? 'Overridden from the water calculator. Tap Match room temp in the Answer card to return to room-temperature water.'
-                    : 'Set your kitchen temperature. Using room-temperature water keeps your dough, starter, and aliquot jar in sync (The Bread Code method).'
+                    ? 'Overridden from the water calculator. Tap Match kitchen in the Answer card to return to room-temperature water.'
+                    : 'Your kitchen air temperature. Using room-temperature water makes your dough match your kitchen automatically. If you use cold tap water, probe your real dough temp on Step 3.'
                 }
               >
                 <Stepper
@@ -357,7 +357,7 @@ export function CalculatorTab({
                   step={isF ? 1 : 0.5}
                   min={isF ? 60 : 15.5}
                   max={isF ? 85 : 29.5}
-                  label={isCustomDdt ? 'target dough temperature' : 'room and dough temperature'}
+                  label={isCustomDdt ? 'target dough temperature' : 'kitchen temperature'}
                 />
               </Row>
               <Slider
@@ -366,7 +366,7 @@ export function CalculatorTab({
                 step={isF ? 1 : 0.5}
                 value={displayTemp}
                 onValueChange={setTempFromDisplay}
-                aria-label={isCustomDdt ? 'Target dough temperature' : 'Room and dough temperature'}
+                aria-label={isCustomDdt ? 'Target dough temperature' : 'Kitchen temperature'}
                 className="mt-1"
               />
             </div>

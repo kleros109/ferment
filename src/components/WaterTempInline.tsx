@@ -32,10 +32,11 @@ export function WaterTempInline({
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
         <div className="text-[var(--ink-secondary)] tabular-nums">
-          Water: <strong className="text-[var(--ink-primary)] font-semibold">room temp ({fmt(roomTempF)})</strong>{' '}
-          <InfoTip label="About room-temp water">
-            Using room-temperature water keeps your dough aligned with your kitchen and starter microbiome, and keeps
-            aliquot jars thermally synced. Open the water calculator if your kitchen is unusually cold or hot.
+          Water: <strong className="text-[var(--ink-primary)] font-semibold">{fmt(roomTempF)} (room temp)</strong>{' '}
+          <InfoTip label="How to get room-temp water">
+            Leave a jar of water on the counter ahead of time (when you feed your starter), or run the tap until it
+            reads {fmt(roomTempF)}. Used cold tap water instead? No problem: just probe your dough on Step 3 and Ferment
+            will adjust your target rise.
           </InfoTip>
         </div>
         {onOpenDetails && (
@@ -74,7 +75,7 @@ export function WaterTempInline({
               onClick={onMatchRoomTemp}
               className="font-semibold text-[var(--ink-primary)] underline-offset-4 hover:underline cursor-pointer"
             >
-              Match room temp
+              Match kitchen
             </button>
           )}
           {onOpenDetails && (

@@ -402,7 +402,7 @@ export function NowScreen({
     [
       session.waterTempF
         ? isRoomTempWater
-          ? `Water (room temp, ${showTemp(session.waterTempF)})`
+          ? `Water (${showTemp(session.waterTempF)}, room temp)`
           : `Water (${showTemp(session.waterTempF)})`
         : 'Water',
       `${session.waterWeight} g`,
