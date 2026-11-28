@@ -1,0 +1,2591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ferment: The Sourdough Journey &amp; The Bread Code — Deep-Research Visual Explainer</title>
+  <style>
+    :root {
+      --bg-page: #faf6ee;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f2ebe0;
+      --bg-inset: #ebe2d3;
+      --ink-primary: #1f1a16;
+      --ink-secondary: #4a4037;
+      --ink-muted: #6e6256;
+      --border: #dfd4c3;
+      --border-strong: #c4b59e;
+
+      /* Method semantic tokens (WCAG AA compliant on light surfaces) */
+      --tsj: #b44322;
+      --tsj-bg: #fae9e2;
+      --tsj-border: #e4b5a4;
+      --tbc: #23644c;
+      --tbc-bg: #e3f1eb;
+      --tbc-border: #a3cebd;
+      --glue: #8f5f10;
+      --glue-bg: #fbf1dc;
+      --glue-border: #e0c48a;
+      --seam: #8c2d52;
+      --seam-bg: #f8e5ed;
+      --seam-border: #dfb0c3;
+
+      --shadow-sm: 0 1px 2px rgba(31, 26, 22, 0.05);
+      --shadow-md: 0 6px 20px rgba(31, 26, 22, 0.07);
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --font-serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+      --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+    }
+
+    html[data-theme="dark"] {
+      --bg-page: #151210;
+      --bg-surface: #1e1a17;
+      --bg-subtle: #28221e;
+      --bg-inset: #312a24;
+      --ink-primary: #f5efe6;
+      --ink-secondary: #d5cabd;
+      --ink-muted: #a6998a;
+      --border: #3a322b;
+      --border-strong: #574b40;
+
+      --tsj: #f08362;
+      --tsj-bg: #351f18;
+      --tsj-border: #693626;
+      --tbc: #66c49e;
+      --tbc-bg: #162e25;
+      --tbc-border: #2c5e4b;
+      --glue: #e6b355;
+      --glue-bg: #332714;
+      --glue-border: #634b21;
+      --seam: #e889ad;
+      --seam-bg: #341925;
+      --seam-border: #6a3047;
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.6;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: var(--ink-primary);
+    }
+
+    a {
+      color: var(--tsj);
+      text-underline-offset: 3px;
+    }
+
+    a:hover {
+      opacity: 0.85;
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+    }
+
+    /* Sticky Top Navigation */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg-page) 90%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+      color: var(--ink-primary);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--ink-primary);
+      color: var(--bg-page);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .nav-links::-webkit-scrollbar { display: none; }
+
+    .nav-links a {
+      color: var(--ink-secondary);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 7px;
+      white-space: nowrap;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .nav-links a:hover {
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn-pill {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .btn-pill:hover {
+      background: var(--bg-subtle);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 36px 20px 80px;
+    }
+
+    section {
+      margin-top: 56px;
+      scroll-margin-top: 72px;
+    }
+
+    section:first-of-type {
+      margin-top: 0;
+    }
+
+    /* Header / Executive Summary */
+    .hero {
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .kicker {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(30px, 4.2vw, 46px);
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      margin: 0 0 18px;
+      max-width: 24ch;
+      font-weight: 700;
+    }
+
+    .tldr-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--ink-primary);
+      border-radius: var(--radius-md);
+      padding: 20px 24px;
+      box-shadow: var(--shadow-sm);
+      max-width: 78ch;
+    }
+
+    .tldr-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 8px;
+    }
+
+    .tldr-box p {
+      margin: 0;
+      font-size: 16.5px;
+      line-height: 1.62;
+      color: var(--ink-primary);
+    }
+
+    .legend-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    .method-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .method-pill.tsj { background: var(--tsj-bg); color: var(--tsj); border-color: var(--tsj-border); }
+    .method-pill.tbc { background: var(--tbc-bg); color: var(--tbc); border-color: var(--tbc-border); }
+    .method-pill.glue { background: var(--glue-bg); color: var(--glue); border-color: var(--glue-border); }
+    .method-pill.seam { background: var(--seam-bg); color: var(--seam); border-color: var(--seam-border); }
+
+    .shape-icon {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      flex-shrink: 0;
+    }
+
+    .shape-circle { border-radius: 999px; background: currentColor; }
+    .shape-square { border-radius: 2px; background: currentColor; }
+    .shape-diamond { background: currentColor; transform: rotate(45deg); width: 8px; height: 8px; }
+    .shape-triangle {
+      width: 0; height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-bottom: 9px solid currentColor;
+    }
+
+    /* Section Headings */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .section-num {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+
+    h2 {
+      font-family: var(--font-serif);
+      font-size: clamp(24px, 3vw, 32px);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .section-lead {
+      max-width: 72ch;
+      color: var(--ink-secondary);
+      margin: 8px 0 0;
+      font-size: 15.5px;
+    }
+
+    /* Filter Segmented Control */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--bg-subtle);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .filter-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .filter-btn[aria-pressed="true"] {
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Section 1: Interactive Architecture Pipeline */
+    .pipeline-wrap {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .phase-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+
+    .phase-row {
+      display: grid;
+      grid-template-columns: 130px 1fr;
+      gap: 14px;
+      align-items: start;
+      padding-bottom: 18px;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .phase-row:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .phase-label {
+      padding-top: 6px;
+    }
+
+    .phase-label strong {
+      display: block;
+      font-family: var(--font-serif);
+      font-size: 17px;
+      color: var(--ink-primary);
+    }
+
+    .phase-label span {
+      display: block;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .nodes-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+
+    .stage-node {
+      appearance: none;
+      text-align: left;
+      font-family: var(--font-sans);
+      background: var(--bg-page);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 13px;
+      cursor: pointer;
+      transition: transform 120ms ease, border-color 150ms ease, opacity 150ms ease, box-shadow 150ms ease;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .stage-node:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stage-node.selected {
+      border-color: var(--ink-primary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink-primary) 18%, transparent);
+    }
+
+    .stage-node.dimmed {
+      opacity: 0.24;
+    }
+
+    .stage-node-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 5px 6px;
+    }
+
+    .stage-step {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .node-tags {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .mini-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      line-height: 1.2;
+      letter-spacing: 0.02em;
+    }
+
+    .mini-tag.tsj { background: var(--tsj-bg); color: var(--tsj); }
+    .mini-tag.tbc { background: var(--tbc-bg); color: var(--tbc); }
+    .mini-tag.glue { background: var(--glue-bg); color: var(--glue); }
+    .mini-tag.seam { background: var(--seam-bg); color: var(--seam); }
+
+    .stage-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      line-height: 1.25;
+    }
+
+    .stage-brief {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      line-height: 1.38;
+    }
+
+    /* Node Inspector Panel */
+    .inspector {
+      margin-top: 20px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 20px;
+    }
+
+    .inspector h3 {
+      margin: 0 0 6px;
+      font-family: var(--font-serif);
+      font-size: 20px;
+    }
+
+    .inspector p {
+      margin: 0 0 10px;
+      font-size: 14.5px;
+      color: var(--ink-secondary);
+    }
+
+    .code-refs {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .code-refs li {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+      color: var(--ink-primary);
+      word-break: break-word;
+    }
+
+    .seam-alert {
+      margin-top: 10px;
+      background: var(--seam-bg);
+      border: 1px solid var(--seam-border);
+      color: var(--seam);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+
+    /* Ownership Split Bar */
+    .split-bar-card {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .split-stat {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+    }
+
+    .split-stat-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .split-stat-num {
+      font-family: var(--font-serif);
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .split-stat p {
+      margin: 6px 0 0;
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      line-height: 1.45;
+    }
+
+    /* Section 2: Interactive Fermentation Physics Lab */
+    .lab-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .control-group {
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .control-group:first-child { padding-top: 0; }
+    .control-group:last-child { padding-bottom: 0; border-bottom: none; }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .control-val {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--ink-primary);
+      cursor: pointer;
+    }
+
+    .seg-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .seg-row.cols-4 {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--ink-primary);
+      color: var(--bg-page);
+      border-color: var(--ink-primary);
+    }
+
+    .sim-outputs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .sim-metric {
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+
+    .sim-metric.tsj { border-top: 3px solid var(--tsj); }
+    .sim-metric.tbc { border-top: 3px solid var(--tbc); }
+    .sim-metric.safe { border-top: 3px solid var(--ink-primary); background: var(--bg-subtle); }
+    .sim-metric.time { border-top: 3px solid var(--glue); }
+
+    .sim-metric-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    .sim-metric-val {
+      font-family: var(--font-serif);
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.15;
+      margin-top: 4px;
+    }
+
+    .sim-metric-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 3px;
+    }
+
+    .verdict-banner {
+      border-radius: var(--radius-sm);
+      padding: 13px 16px;
+      font-size: 14px;
+      line-height: 1.5;
+      margin-bottom: 18px;
+      border: 1px solid var(--border);
+    }
+
+    .verdict-banner.warn {
+      background: var(--seam-bg);
+      border-color: var(--seam-border);
+      color: var(--ink-primary);
+    }
+
+    .verdict-banner.ok {
+      background: var(--tbc-bg);
+      border-color: var(--tbc-border);
+      color: var(--ink-primary);
+    }
+
+    .verdict-banner.caution {
+      background: var(--glue-bg);
+      border-color: var(--glue-border);
+      color: var(--ink-primary);
+    }
+
+    .chart-box {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .chart-caption {
+      font-size: 13px;
+      color: var(--ink-muted);
+      margin-top: 8px;
+      line-height: 1.45;
+    }
+
+    /* Two-column charts row */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+      margin-top: 20px;
+    }
+
+    .card h3 {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      margin: 0 0 6px;
+      line-height: 1.25;
+    }
+
+    .card-sub {
+      font-size: 14px;
+      color: var(--ink-muted);
+      margin: 0 0 16px;
+    }
+
+    /* Comparison Table */
+    .table-wrap {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow-x: auto;
+      box-shadow: var(--shadow-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 720px;
+      font-size: 14px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    thead th {
+      background: var(--bg-subtle);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--ink-secondary);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody td:first-child {
+      font-weight: 700;
+      color: var(--ink-primary);
+      width: 17%;
+    }
+
+    /* Decision Section */
+    .verdict-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    .verdict-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 20px 22px;
+    }
+
+    .verdict-card.synergy { border-top: 4px solid var(--tbc); }
+    .verdict-card.conflict { border-top: 4px solid var(--tsj); }
+
+    .verdict-card h3 {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      margin: 0 0 12px;
+    }
+
+    .verdict-card ul {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 14.5px;
+      color: var(--ink-secondary);
+    }
+
+    .verdict-card li strong {
+      color: var(--ink-primary);
+    }
+
+    /* Baker Profile Interactive Matrix */
+    .profile-picker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .profile-chip {
+      appearance: none;
+      border: 1.5px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--ink-secondary);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+
+    .profile-chip[aria-pressed="true"] {
+      background: var(--ink-primary);
+      color: var(--bg-page);
+      border-color: var(--ink-primary);
+    }
+
+    .profile-detail {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 20px;
+      margin-bottom: 18px;
+    }
+
+    .profile-badge {
+      display: inline-block;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .profile-rules {
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      font-size: 13.5px;
+    }
+
+    .profile-rules h4 {
+      margin: 0 0 8px;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+
+    .profile-rules ul {
+      margin: 0;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      color: var(--ink-secondary);
+    }
+
+    /* Seams Audit Grid */
+    .seams-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 14px;
+    }
+
+    .seam-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--seam);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .seam-severity {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--seam);
+    }
+
+    .seam-card h3 {
+      font-family: var(--font-sans);
+      font-size: 15.5px;
+      font-weight: 700;
+      margin: 0;
+      line-height: 1.3;
+    }
+
+    .seam-card p {
+      margin: 0;
+      font-size: 13.8px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    .seam-fix {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 13px;
+      color: var(--ink-primary);
+    }
+
+    .seam-loc {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    /* Sources & Unresolved */
+    .sources-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 20px;
+    }
+
+    .source-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .footer-note {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--ink-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .lab-grid,
+      .two-col,
+      .verdict-grid,
+      .inspector,
+      .profile-detail,
+      .sources-grid,
+      .split-bar-card {
+        grid-template-columns: 1fr;
+      }
+
+      .sim-outputs {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .phase-row {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .topbar-inner {
+        padding: 10px 14px;
+      }
+      .nav-links,
+      .print-btn {
+        display: none;
+      }
+      .container {
+        padding: 24px 14px 60px;
+      }
+      .sim-outputs {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    @page {
+      size: letter;
+      margin: 0.4in 0.45in;
+    }
+
+    @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .topbar, .filter-bar, .profile-picker, .btn-pill, .print-btn, #nodeInspector {
+        display: none !important;
+      }
+      html, body {
+        background: #ffffff !important;
+        color: #1f1a16 !important;
+        font-size: 9.8pt;
+        line-height: 1.42;
+      }
+      .container {
+        max-width: 100%;
+        padding: 0;
+      }
+      section {
+        margin-top: 16px;
+      }
+      .section-head {
+        margin-bottom: 10px;
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+      .section-lead {
+        font-size: 9.5pt;
+        margin-top: 4px;
+      }
+      .hero {
+        padding-bottom: 8px;
+      }
+      .kicker {
+        font-size: 8pt;
+        margin-bottom: 4px;
+      }
+      h1 {
+        font-size: 19pt;
+        max-width: none;
+        margin-bottom: 7px;
+      }
+      h2 {
+        font-size: 14pt;
+      }
+      h3 {
+        font-size: 11pt;
+      }
+      .tldr-box {
+        max-width: none;
+        padding: 9px 12px;
+      }
+      .tldr-box p {
+        font-size: 9pt;
+        line-height: 1.4;
+      }
+      .legend-strip {
+        margin-top: 7px;
+        gap: 6px;
+      }
+      .method-pill {
+        font-size: 7.8pt;
+        padding: 3px 8px;
+      }
+      .pipeline-wrap, .card, .verdict-card, .seam-card, .split-stat {
+        padding: 9px 11px;
+        box-shadow: none;
+        border-radius: 9px;
+      }
+      .phase-grid {
+        gap: 7px;
+      }
+      .phase-row {
+        grid-template-columns: 70px 1fr;
+        gap: 7px;
+        padding-bottom: 7px;
+        break-inside: avoid;
+      }
+      .phase-label {
+        padding-top: 2px;
+      }
+      .phase-label strong {
+        font-size: 9.5pt;
+      }
+      .phase-label span {
+        font-size: 7.5pt;
+      }
+      .nodes-row {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 5px;
+      }
+      .phase-row:nth-child(2) .nodes-row {
+        grid-template-columns: repeat(5, 1fr);
+      }
+      .stage-node {
+        padding: 5px 6px;
+        gap: 3px;
+      }
+      .stage-step {
+        font-size: 7pt;
+      }
+      .mini-tag {
+        font-size: 6.5pt;
+        padding: 1px 4px;
+      }
+      .stage-title {
+        font-size: 8pt;
+      }
+      .stage-brief {
+        font-size: 7pt;
+        line-height: 1.25;
+      }
+      .split-bar-card {
+        margin-top: 8px;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 7px;
+        break-inside: avoid;
+      }
+      .split-stat-head {
+        gap: 6px;
+        margin-bottom: 4px;
+      }
+      .split-stat-num {
+        font-size: 14pt;
+      }
+      .split-stat p {
+        font-size: 7.4pt;
+        margin-top: 3px;
+        line-height: 1.3;
+      }
+      .lab-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .lab-grid > .card:first-child {
+        display: none;
+      }
+      .sim-outputs {
+        gap: 7px;
+        margin-bottom: 8px;
+      }
+      .sim-metric {
+        padding: 7px 9px;
+      }
+      .sim-metric-val {
+        font-size: 16pt;
+      }
+      .verdict-banner {
+        padding: 8px 10px;
+        margin-bottom: 8px;
+        font-size: 8.5pt;
+      }
+      #collisionChart {
+        max-height: 225px;
+      }
+      #carryoverChart, #aliquotChart {
+        max-height: 175px;
+      }
+      .chart-caption {
+        font-size: 7.6pt;
+        margin-top: 4px;
+        line-height: 1.35;
+      }
+      .two-col {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 9px;
+        margin-top: 9px;
+        break-inside: avoid;
+      }
+      .card-sub {
+        font-size: 8pt;
+        margin-bottom: 6px;
+      }
+      .table-wrap {
+        overflow: visible;
+        box-shadow: none;
+      }
+      table {
+        min-width: 0 !important;
+        width: 100%;
+        font-size: 8.3pt;
+        line-height: 1.38;
+      }
+      th, td {
+        padding: 6px 8px;
+      }
+      tr {
+        break-inside: avoid;
+      }
+      .verdict-grid, .sources-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+        margin-bottom: 12px;
+        break-inside: avoid;
+      }
+      .verdict-card ul, .source-list {
+        gap: 5px;
+        font-size: 8.8pt;
+        line-height: 1.4;
+      }
+      .profile-detail {
+        grid-template-columns: 1.15fr 1fr;
+        gap: 12px;
+        padding: 12px;
+        margin-bottom: 12px;
+        break-inside: avoid;
+      }
+      .profile-detail p {
+        font-size: 9pt !important;
+      }
+      .profile-rules {
+        padding: 10px 12px;
+        font-size: 8.5pt;
+      }
+      .seams-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 9px;
+      }
+      .seam-card {
+        padding: 10px 12px;
+        gap: 5px;
+      }
+      .seam-card h3 {
+        font-size: 10pt;
+      }
+      .seam-card p, .seam-fix {
+        font-size: 8.5pt;
+        line-height: 1.38;
+      }
+      .seam-loc {
+        font-size: 7.5pt;
+      }
+      .card, .verdict-card, .seam-card, .split-stat, .tldr-box {
+        break-inside: avoid;
+      }
+      #physics, #comparison, #decision, #seams, #sources {
+        break-before: page;
+        margin-top: 0;
+      }
+      .footer-note {
+        margin-top: 18px;
+        padding-top: 10px;
+        font-size: 8pt;
+      }
+      a {
+        color: #b44322;
+        text-decoration: underline;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M4 17c0-6 3.5-10 8-10s8 4 8 10H4z"/>
+            <path d="M9.5 9.5c1.5 1.5 3.5 1.5 5 0"/>
+          </svg>
+        </span>
+        <span>Ferment · Method Explainer</span>
+      </a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#architecture">1. Map</a>
+        <a href="#physics">2. Physics</a>
+        <a href="#comparison">3. Compare</a>
+        <a href="#decision">4. Decide</a>
+        <a href="#seams">5. Seams</a>
+        <a href="#sources">6. Sources</a>
+      </nav>
+      <div class="topbar-actions">
+        <button type="button" class="btn-pill" id="themeToggle" aria-label="Toggle color theme">Dark mode</button>
+        <button type="button" class="btn-pill print-btn" onclick="window.print()">Print</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="container">
+    <!-- HERO & 2-SENTENCE TOP-LINE SUMMARY -->
+    <section class="hero">
+      <div class="kicker">
+        <span>Deep-Research Visual Explainer</span>
+        <span>&middot;</span>
+        <span>Codebase audit + primary-source verification (TSJ 2022&ndash;2024 &amp; The Sourdough Framework)</span>
+      </div>
+      <h1>How Ferment Combines The Sourdough Journey &amp; The Bread Code</h1>
+
+      <div class="tldr-box">
+        <div class="tldr-label">Top-Line Verdict</div>
+        <p>
+          Ferment pairs <strong>The Bread Code's</strong> room-temperature planning workflow (fixed 8&ndash;12h enzymatic window, room-temp water, flour-protein counter targets) with <strong>The Sourdough Journey's</strong> empirical execution engine (Appendix 6 kinetics, dough-temp cold-retard cutoffs, Bulk-O-Matic signs, and single-variable crumb calibration). Combining them adds real scheduling control and flour adaptability when each method owns a distinct job, but blending their assumptions blindly creates a warm-dough overproofing collision, an aliquot-vs.-DDT thermal failure, and six code seams currently visible in the app.
+        </p>
+      </div>
+
+      <div class="legend-strip" aria-label="Method color and shape legend">
+        <span class="method-pill tsj"><span class="shape-icon shape-circle" aria-hidden="true"></span>The Sourdough Journey (Tom Cucuzza)</span>
+        <span class="method-pill tbc"><span class="shape-icon shape-square" aria-hidden="true"></span>The Bread Code (Hendrik Kleinw&auml;chter)</span>
+        <span class="method-pill glue"><span class="shape-icon shape-diamond" aria-hidden="true"></span>Ferment Custom Glue</span>
+        <span class="method-pill seam"><span class="shape-icon shape-triangle" aria-hidden="true"></span>Method Seam / Code Tension</span>
+      </div>
+    </section>
+
+    <!-- SECTION 1: INTERACTIVE ARCHITECTURE MAP -->
+    <section id="architecture">
+      <div class="section-head">
+        <div>
+          <div class="section-num">01 &mdash; ARCHITECTURE &amp; GOVERNANCE MAP</div>
+          <h2>Who owns each step inside Ferment?</h2>
+          <p class="section-lead">
+            Filter by method layer or click any stage from Plan through Log to inspect the exact rules, formulas, and source files governing that step.
+          </p>
+        </div>
+        <div class="filter-bar" role="group" aria-label="Highlight method layer">
+          <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">All layers</button>
+          <button type="button" class="filter-btn" data-filter="tsj" aria-pressed="false">TSJ</button>
+          <button type="button" class="filter-btn" data-filter="tbc" aria-pressed="false">Bread Code</button>
+          <button type="button" class="filter-btn" data-filter="glue" aria-pressed="false">Custom Glue</button>
+          <button type="button" class="filter-btn" data-filter="seam" aria-pressed="false">Seams</button>
+        </div>
+      </div>
+
+      <div class="pipeline-wrap">
+        <div class="phase-grid" id="pipelineGrid"></div>
+
+        <div class="inspector" id="nodeInspector" aria-live="polite">
+          <div>
+            <div class="node-tags" id="inspTags" style="margin-bottom:8px;"></div>
+            <h3 id="inspTitle">Select any stage above</h3>
+            <p id="inspBody"></p>
+            <div id="inspSeam" class="seam-alert" style="display:none;"></div>
+          </div>
+          <div>
+            <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--ink-muted);margin-bottom:8px;">Authoritative Code &amp; Constants</div>
+            <ul class="code-refs" id="inspRefs"></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="split-bar-card">
+        <div class="split-stat">
+          <div class="split-stat-head">
+            <span class="method-pill tsj"><span class="shape-icon shape-circle"></span>TSJ Engine</span>
+            <span class="split-stat-num tabular" style="color:var(--tsj);">~65%</span>
+          </div>
+          <p>Drives cold-retard target rise (16-row table), Appendix 6 time grid (66&ndash;74&deg;F &times; 5&ndash;20%), straight-sided 1.5&times; vessel math, dome midpoint, 9 Bulk-O-Matic signs, 5-stage crumb loop, and Dutch oven bake.</p>
+        </div>
+        <div class="split-stat">
+          <div class="split-stat-head">
+            <span class="method-pill tbc"><span class="shape-icon shape-square"></span>Bread Code Front-End</span>
+            <span class="split-stat-num tabular" style="color:var(--tbc);">~20%</span>
+          </div>
+          <p>Drives Plan's default UX: room-temp dough &amp; water (70&deg;F), fixing bulk time (8&ndash;12h) to solve starter %, flour-protein targets in Counter mode (25% / 50% / 100%), fast-bulk &lt;7h &amp; warm &ge;80&deg;F guardrails.</p>
+        </div>
+        <div class="split-stat">
+          <div class="split-stat-head">
+            <span class="method-pill glue"><span class="shape-icon shape-diamond"></span>Ferment Custom Glue</span>
+            <span class="split-stat-num tabular" style="color:var(--glue);">~15%</span>
+          </div>
+          <p>Adds 30m fermentolyse before salt, fixed-dough-weight recipe scaling (70% starter / 74.5% true hydration), empirical median speed factor across your last 5 logs, dual Fridge/Counter switch, and opt-in DDT.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: INTERACTIVE FERMENTATION PHYSICS LAB -->
+    <section id="physics">
+      <div class="section-head">
+        <div>
+          <div class="section-num">02 &mdash; FERMENTATION PHYSICS &amp; COLLISION SIMULATOR</div>
+          <h2>Where TSJ and The Bread Code agree &mdash; and where they collide</h2>
+          <p class="section-lead">
+            TSJ solves for <strong>thermal carryover in a 39&deg;F fridge</strong> (holding bread flour constant at ~12.7% protein). The Bread Code solves for the <strong>gluten structural ceiling by flour protein</strong> (assuming room-temp water and modest carryover). Adjust the four variables below to see live targets using Ferment's exact formulas.
+          </p>
+        </div>
+      </div>
+
+      <div class="lab-grid">
+        <div class="card">
+          <div class="control-group">
+            <div class="control-label">
+              <label for="simTemp">Dough / Room Temp</label>
+              <span class="control-val tabular" id="simTempVal">70&deg;F (21.1&deg;C)</span>
+            </div>
+            <input type="range" id="simTemp" min="65" max="80" step="1" value="70">
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <span>Flour Protein Band (TBC)</span>
+              <span class="control-val tabular" id="simProteinVal">12&ndash;15%</span>
+            </div>
+            <div class="seg-row cols-4" role="group" aria-label="Flour protein band">
+              <button type="button" class="seg-btn" data-protein="p8" aria-pressed="false">8&ndash;10%</button>
+              <button type="button" class="seg-btn" data-protein="p10" aria-pressed="false">10&ndash;12%</button>
+              <button type="button" class="seg-btn" data-protein="p12" aria-pressed="true">12&ndash;15%</button>
+              <button type="button" class="seg-btn" data-protein="p15" aria-pressed="false">&gt;15%</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <span>Final Proof Mode</span>
+              <span class="control-val" id="simProofVal">Fridge (39&deg;F)</span>
+            </div>
+            <div class="seg-row" role="group" aria-label="Final proof mode">
+              <button type="button" class="seg-btn" data-proof="fridge" aria-pressed="true">Overnight Fridge</button>
+              <button type="button" class="seg-btn" data-proof="counter" aria-pressed="false">Same-Day Counter</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label">
+              <label for="simStarter">Starter Inoculation</label>
+              <span class="control-val tabular" id="simStarterVal">20%</span>
+            </div>
+            <input type="range" id="simStarter" min="5" max="20" step="1" value="20">
+            <div style="font-size:12.5px;color:var(--ink-muted);margin-top:6px;">
+              TSJ's 30&ndash;100% temp table was calibrated at 20% starter; Appendix 6 covers 5&ndash;20%.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="sim-outputs">
+            <div class="sim-metric tsj">
+              <div class="sim-metric-label">TSJ Table Cutoff</div>
+              <div class="sim-metric-val tabular" id="outTsj">+75%</div>
+              <div class="sim-metric-sub">Thermal carryover rule</div>
+            </div>
+            <div class="sim-metric tbc">
+              <div class="sim-metric-label">Bread Code Ceiling</div>
+              <div class="sim-metric-val tabular" id="outTbc">+100%</div>
+              <div class="sim-metric-sub">Flour gluten ceiling</div>
+            </div>
+            <div class="sim-metric safe">
+              <div class="sim-metric-label">Safe Bounded Target</div>
+              <div class="sim-metric-val tabular" id="outSafe">+75%</div>
+              <div class="sim-metric-sub" id="outSafeRule">min(TSJ, TBC)</div>
+            </div>
+            <div class="sim-metric time">
+              <div class="sim-metric-label">Est. Bulk Time</div>
+              <div class="sim-metric-val tabular" id="outHours">11.5h</div>
+              <div class="sim-metric-sub" id="outMeasured">TSJ Appendix 6 measured</div>
+            </div>
+          </div>
+
+          <div class="verdict-banner ok" id="simVerdict"></div>
+
+          <div class="chart-box">
+            <svg id="collisionChart" viewBox="0 0 680 300" width="100%" role="img" aria-label="Chart comparing TSJ target rise versus dough temperature against Bread Code flour-protein ceilings"></svg>
+          </div>
+          <p class="chart-caption">
+            <strong>How to read this chart:</strong> The terracotta curve is TSJ's 16-row Dough Temping Guide (measured for ~12.7% bread flour entering a 39&deg;F fridge). The dashed sage line is The Bread Code's flour-protein ceiling for your selected flour. The dark dot tracks your live simulator point; shaded regions show where applying the wrong method alone causes overproofing (warm fridge carryover) or gluten collapse (weak flour pushed past its structural limit).
+          </p>
+        </div>
+      </div>
+
+      <!-- Quantitative Chart 2: Fridge Cooling Carryover Convergence -->
+      <div class="two-col">
+        <div class="card">
+          <h3>Why TSJ cuts warm dough early: Fridge Carryover Physics</h3>
+          <p class="card-sub">
+            A dense 1 kg loaf takes <strong>8&ndash;10 hours</strong> to cool to 39&deg;F (4&deg;C). Yeast ferments actively until the core drops below ~50&deg;F (10&deg;C), then nears dormancy while bacteria keep building mild acidity.
+          </p>
+          <div class="chart-box">
+            <svg id="carryoverChart" viewBox="0 0 500 230" width="100%" role="img" aria-label="Stacked bar chart showing how an 80F dough cut at 30 percent rise converges with a 70F dough cut at 75 percent rise after bench and fridge carryover"></svg>
+          </div>
+          <p class="chart-caption">
+            Source: Tom Cucuzza, <em>TSJ Dough Temping Guide (2024)</em>. Illustrative carryover breakdown (+10% bench/shaping +35% early fridge cooling for 80&deg;F dough vs. rapid cool-down for 70&deg;F dough).
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>Why mixing DDT warm water + aliquot jar breaks</h3>
+          <p class="card-sub">
+            The Bread Code insists on room-temperature water specifically so a tiny 30&ndash;50 g aliquot jar stays thermally locked to the 1 kg main dough.
+          </p>
+          <div class="chart-box">
+            <svg id="aliquotChart" viewBox="0 0 500 230" width="100%" role="img" aria-label="Diagram comparing thermal cooling rates of a 40 gram aliquot jar versus a 1000 gram dough mass when mixed with warm DDT water"></svg>
+          </div>
+          <p class="chart-caption">
+            <strong>Rule:</strong> Use <em>either</em> room-temp water + aliquot jar (Bread Code) <em>or</em> a straight-sided vessel + core probe thermometer (TSJ). Never mix warm DDT water with a small aliquot sample in a cool kitchen.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: SIDE-BY-SIDE COMPARISON TABLE -->
+    <section id="comparison">
+      <div class="section-head">
+        <div>
+          <div class="section-num">03 &mdash; LIKE-FOR-LIKE METHOD COMPARISON</div>
+          <h2>The Sourdough Journey vs. The Bread Code vs. Ferment</h2>
+          <p class="section-lead">
+            Both systems reject clock-based recipes and reject the cold poke test, yet they optimize for different bottlenecks.
+          </p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Dimension</th>
+              <th style="color:var(--tsj);">The Sourdough Journey (TSJ)</th>
+              <th style="color:var(--tbc);">The Bread Code (TBC)</th>
+              <th>How Ferment Implements It</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Core control variable</td>
+              <td><strong>Internal dough temp &times; % volume rise</strong> (Two-Factor Method).</td>
+              <td><strong>Flour protein ceiling</strong> + aliquot volume + <strong>pH 4.1&ndash;4.2</strong> / dough feel.</td>
+              <td><strong>Hybrid:</strong> TSJ temp table in Fridge mode; Bread Code protein bands in Counter mode.</td>
+            </tr>
+            <tr>
+              <td>Water &amp; dough temp</td>
+              <td>Targets specific DDT (often 75&ndash;80&deg;F via warmed water) or measures actual dough temp after folds.</td>
+              <td><strong>Room-temp water</strong> so dough, starter, and aliquot stay in thermal equilibrium (20&ndash;25&deg;C / 68&ndash;77&deg;F).</td>
+              <td><strong>Bread Code default</strong> (<code>roomTempF</code>, default 70&deg;F) with opt-in 3-/4-factor DDT override.</td>
+            </tr>
+            <tr>
+              <td>Schedule &amp; starter %</td>
+              <td>Fixed <strong>20% starter</strong> in Temping Guide; Appendix 6 measures <strong>5&ndash;20%</strong> (66&ndash;74&deg;F) for 75%/100% rise.</td>
+              <td>Inverts the clock: fix <strong>8&ndash;12h bulk</strong> for enzymes/flavor, vary starter <strong>1&ndash;20%</strong> (5% summer &rarr; 15&ndash;20% winter).</td>
+              <td><strong>Bread Code UX</strong> (defaults to 12h target) powered by <strong>TSJ Appendix 6 math</strong> + empirical speed factor.</td>
+            </tr>
+            <tr>
+              <td>Measurement vessel</td>
+              <td><strong>Straight-sided clear bulk container</strong> (dry flour &times; 1.5 mL) + probe thermometer; dome midpoint <code>(low+high)/2</code>.</td>
+              <td><strong>30&ndash;50 g aliquot jar</strong> alongside main dough (caveat: unreliable if room swings or batch &gt;10 kg).</td>
+              <td><strong>TSJ vessel math</strong> (1.5&times; flour, flat/domed midpoint); mentions aliquot thermal sync in Plan tips.</td>
+            </tr>
+            <tr>
+              <td>Baseline flour assumption</td>
+              <td><strong>90% King Arthur Bread (~12.7% protein)</strong> + 10% WW, 75% water, 2% salt.</td>
+              <td>Explicitly adapts across weak European/AP flours (8&ndash;10% &rarr; 25%) to strong bread flour (12&ndash;15% &rarr; 100%).</td>
+              <td>House recipe is 90% bread / 10% WW (74.5% true hydration, 70% starter); protein selector only active in Counter mode.</td>
+            </tr>
+            <tr>
+              <td>Final proof assumption</td>
+              <td><strong>Overnight cold retard</strong> 12&ndash;16h at <strong>38&ndash;39&deg;F</strong> (chart invalid for counter proof).</td>
+              <td>Room-temp proof or flexible cold retard (8&ndash;24h+ at &le;4&deg;C); warns against cold poke test.</td>
+              <td><strong>Dual mode:</strong> Fridge (TSJ 8&ndash;16h @ 37&ndash;39&deg;F) or Counter (TBC ~2&ndash;3h + poke test).</td>
+            </tr>
+            <tr>
+              <td>Secondary readiness signs</td>
+              <td><strong>Bulk-O-Matic</strong> (9&ndash;10 signs: dome, bubbles, wobble, aroma, webbing, temp/vol sync).</td>
+              <td>&ldquo;Do You Speak Dough?&rdquo; (tacky not sticky, springy boing, starter-like aroma) + optional <strong>pH meter (4.1&ndash;4.2)</strong>.</td>
+              <td><strong>TSJ 9-sign Bulk-O-Matic</strong> (<code>c9</code> auto-checks at cutoff; warm-dough prompt at &ge;76&deg;F). No pH logging yet.</td>
+            </tr>
+            <tr>
+              <td>Calibration loop</td>
+              <td>Hold everything constant; shift target rise <strong>&plusmn;10% or &plusmn;15%</strong> from 5-stage crumb read.</td>
+              <td>Start at <strong>25% rise</strong> with a new flour and step upward across bakes until finding its structural peak.</td>
+              <td><strong>TSJ closed loop</strong> auto-applies &plusmn;10%/15% within &plusmn;1&deg;F for Fridge bakes + median speed factor on last 5 logs.</td>
+            </tr>
+            <tr>
+              <td>Primary failure mode</td>
+              <td>Weak/whole-grain flours collapse before cool-temp targets; warm fridges (&gt;40&deg;F) overproof; low starter % has less carryover.</td>
+              <td>High-protein flour pushed to 100% at 78&ndash;80&deg;F overproofs in fridge; aliquot lags main dough if warm water is used.</td>
+              <td>Currently treats Fridge (TSJ) and Counter (TBC) as separate silos &mdash; Fridge mode does not cap weak flour by protein.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 4: DECISION GUIDE — COMBINE VS FAVOR ONE -->
+    <section id="decision">
+      <div class="section-head">
+        <div>
+          <div class="section-num">04 &mdash; STRATEGIC RECOMMENDATION</div>
+          <h2>Is combining them beneficial &mdash; or should you favor one?</h2>
+          <p class="section-lead">
+            <strong>Short answer:</strong> Yes, combining them is genuinely better <em>when you separate their jobs</em> &mdash; Bread Code for planning &amp; flour limits, TSJ for cold-retard execution &amp; crumb calibration. If you only want one mental model, pick based on your final proof and flour.
+          </p>
+        </div>
+      </div>
+
+      <div class="verdict-grid">
+        <div class="verdict-card synergy">
+          <h3>Real Benefits of Combining Them</h3>
+          <ul>
+            <li><strong>Orthogonal physics:</strong> TSJ models <em>thermal carryover</em> (fridge cooling inertia) while TBC models <em>gluten ceiling</em> (flour protein &amp; protease breakdown). Bounding TSJ's temp target by TBC's flour ceiling (<code>min(TSJ, TBC)</code>) covers both failure modes.</li>
+            <li><strong>Better daily scheduling:</strong> TBC's 8&ndash;12h enzymatic bulk window lets you fit sourdough into a workday or overnight schedule using starter % (5&ndash;20%), while TSJ's Appendix 6 grid gives empirical hours rather than rough guesses.</li>
+            <li><strong>Zero water-heating friction:</strong> Defaulting to TBC's room-temp water removes DDT math on ordinary days while keeping TSJ's straight-sided vessel &amp; core temp probe accurate.</li>
+            <li><strong>Closed-loop personalization:</strong> TSJ's &plusmn;10%/15% crumb calibration plus Ferment's 5-bake median speed factor automatically erase the ~1.5&ndash;2&times; starter-speed gap between Tom's 100 g test batches and Hendrik's active starter.</li>
+          </ul>
+        </div>
+
+        <div class="verdict-card conflict">
+          <h3>When Combining Them Hurts (Avoid These Traps)</h3>
+          <ul>
+            <li><strong>Warm dough + TBC protein target + Fridge:</strong> Pushing 13% bread flour to TBC's 100% rise at 78&ndash;80&deg;F and putting it in the fridge causes severe overproofing (TSJ cuts at 30&ndash;40%).</li>
+            <li><strong>Warm DDT water + TBC aliquot jar:</strong> A 40 g aliquot cools much faster than a 1 kg dough in a 68&deg;F kitchen, silently lagging behind until the main dough overproofs.</li>
+            <li><strong>Low starter % (5&ndash;10%) on TSJ's 20% fridge chart:</strong> Lower inoculation ferments more slowly per hour during the 8&ndash;10h fridge cool-down, meaning slightly less carryover rise than TSJ's 20%-starter table assumes (expect +5&ndash;10% higher bulk target after 1 calibration bake).</li>
+            <li><strong>Double-discounting weak flour:</strong> Do not subtract a low-protein penalty on top of a warm-dough penalty blindly; use the lower of the two ceilings (<code>min</code>), then calibrate from crumb.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Which should <em>you</em> favor? Pick your baking profile</h3>
+        <p class="card-sub">Select a profile to inspect the exact workflow split and what to ignore.</p>
+
+        <div class="profile-picker" id="profilePicker" role="group" aria-label="Baker profiles"></div>
+
+        <div class="profile-detail" id="profileDetail" aria-live="polite">
+          <div>
+            <span class="profile-badge" id="profBadge"></span>
+            <h3 id="profTitle" style="margin:0 0 8px;"></h3>
+            <p id="profWhy" style="margin:0;font-size:15px;color:var(--ink-secondary);"></p>
+          </div>
+          <div class="profile-rules">
+            <h4>How to run Ferment for this profile</h4>
+            <ul id="profRules"></ul>
+          </div>
+        </div>
+
+        <!-- Always-visible compact summary matrix for scanning & print -->
+        <div style="overflow-x:auto;">
+          <table style="min-width:620px;font-size:13.5px;">
+            <thead>
+              <tr>
+                <th>Baker Profile</th>
+                <th>Recommendation</th>
+                <th>Primary Cutoff Driver</th>
+                <th>What to Borrow / Ignore</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Overnight cold-retard (12&ndash;13% bread flour)</td>
+                <td><strong style="color:var(--tsj);">Favor TSJ</strong> + TBC starter-% planner</td>
+                <td>Dough temp &rarr; TSJ table + crumb calibration</td>
+                <td>Keep room-temp water &amp; 8&ndash;12h starter %; ignore TBC's 100% rise in warm kitchens.</td>
+              </tr>
+              <tr>
+                <td>Same-day counter proof (no fridge)</td>
+                <td><strong style="color:var(--tbc);">Favor Bread Code</strong></td>
+                <td>Flour protein band (Counter mode) + poke test</td>
+                <td>Use TSJ Appendix 6 only to schedule bulk hours; ignore TSJ's 30&ndash;50% cold-retard cutoffs.</td>
+              </tr>
+              <tr>
+                <td>Flour switcher (EU / AP / whole grain)</td>
+                <td><strong>Combine (Bounded)</strong></td>
+                <td><code>min(TSJ temp cutoff, TBC flour ceiling)</code></td>
+                <td>Cap weak/high-enzyme flours at 25&ndash;50% even when cool; verify tacky/boing or pH 4.1&ndash;4.2.</td>
+              </tr>
+              <tr>
+                <td>Beginner building consistency</td>
+                <td><strong>Pick one pure loop</strong></td>
+                <td>TSJ (probe + straight vessel + fridge) <em>or</em> TBC (room water + aliquot)</td>
+                <td>Never mix warm DDT water with an aliquot jar; change only one variable per bake.</td>
+              </tr>
+              <tr>
+                <td>Precision optimizer</td>
+                <td><strong>Combine with strict separation</strong></td>
+                <td>TSJ vessel + core temp + crumb loop + TBC pH 4.1&ndash;4.2 backstop</td>
+                <td>Let TBC control 8&ndash;12h inoculation &amp; flour cap; let TSJ control thermal carryover &amp; speed calibration.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: CODE SEAMS AUDIT -->
+    <section id="seams">
+      <div class="section-head">
+        <div>
+          <div class="section-num">05 &mdash; FERMENT CODEBASE SEAMS</div>
+          <h2>Six concrete places where the two methods currently collide in code</h2>
+          <p class="section-lead">
+            The codebase audit surfaced six specific friction points where TSJ and Bread Code logic overlap or fall out of sync. Fixing these makes the hybrid clean without adding UI clutter.
+          </p>
+        </div>
+      </div>
+
+      <div class="seams-grid">
+        <article class="seam-card">
+          <span class="seam-severity">HIGH &middot; CALIBRATION LOSS</span>
+          <h3>1. Nudging dough temp in Steps 2&ndash;4 overwrites Plan's calibrated rise</h3>
+          <p>Plan automatically applies your logged &plusmn;10%/15% calibration (e.g., +85% at 70&deg;F). But adjusting dough temp on Step 2, 3, or 4 calls raw <code>getGuideForTemperature</code>, silently snapping back to the uncalibrated table value (+75%).</p>
+          <div class="seam-fix"><strong>Fix:</strong> Preserve the active calibration offset (or query <code>calibrateTargetRiseForTemp</code>) when updating dough temp mid-bake.</div>
+          <div class="seam-loc">src/components/NowScreen.tsx:141-158 &middot; ActiveTrackerTab.tsx:92-106</div>
+        </article>
+
+        <article class="seam-card">
+          <span class="seam-severity">HIGH &middot; MODE LEAKAGE</span>
+          <h3>2. Counter mode leaks TSJ fridge copy &amp; calibration into Steps 8&ndash;9 &amp; Log</h3>
+          <p>Plan rightly skips counter bakes when auto-calibrating fridge rise, yet Steps 8&ndash;9 still tell counter bakers to check their 39&deg;F fridge and promise auto-calibration, while Log's <code>CalibrationInsights</code> and Markdown export hardcode fridge retard.</p>
+          <div class="seam-fix"><strong>Fix:</strong> Branch Steps 7&ndash;9 copy and Log export/insights on <code>session.proofMode === 'counter'</code> and filter out <code>bake-sample-1</code> in Log insights.</div>
+          <div class="seam-loc">NowScreen.tsx:972-1023 &middot; BakersLogTab.tsx:118, 317-321, 406-447</div>
+        </article>
+
+        <article class="seam-card">
+          <span class="seam-severity">MEDIUM &middot; HYDRATION DRIFT</span>
+          <h3>3. 70% vs. 100% starter hydration split across Plan and Recipe</h3>
+          <p>Plan's <code>BASE_RECIPE</code> defaults to a 70%-hydration starter (74.5% true hydration), while <code>RecipeTab</code>, <code>DEFAULT_ACTIVE_SESSION</code>, and TSJ's Appendix 6 baseline assume 100% starter (77.3% true hydration). Loading from Recipe into Plan silently shifts hydration.</p>
+          <div class="seam-fix"><strong>Fix:</strong> Have <code>RecipeTab</code> read the persisted Plan recipe settings (or show starter hydration explicitly when transferring).</div>
+          <div class="seam-loc">src/utils/recipe.ts:41 &middot; RecipeTab.tsx:34, 129 &middot; App.tsx:116</div>
+        </article>
+
+        <article class="seam-card">
+          <span class="seam-severity">MEDIUM &middot; VOLUME MATH</span>
+          <h3>4. Fixed-dough-weight scaling breaks Step 3's <code>addedFlour &times; 1.5</code> hint</h3>
+          <p>Plan holds total dough weight constant (~985 g) across starter percentages, so at 5% starter <code>addedFlour</code> grows to ~543 g for the same 750 mL dough. Step 3 then displays <code>543 g flour is roughly 815 mL</code> &mdash; +65 mL too high.</p>
+          <div class="seam-fix"><strong>Fix:</strong> Estimate starting volume from total flour (including starter flour) or total dough weight (~0.76 mL/g), not added flour alone.</div>
+          <div class="seam-loc">CalculatorTab.tsx:162, 262, 297 &middot; NowScreen.tsx:678</div>
+        </article>
+
+        <article class="seam-card">
+          <span class="seam-severity">MEDIUM &middot; SURFACE DRIFT</span>
+          <h3>5. NowScreen vs. ActiveTrackerTab fall out of sync on Step 2 &amp; Step 4</h3>
+          <p>In <code>ActiveTrackerTab</code>, dome readings (<code>domeLow</code>/<code>domeHigh</code>) and live volume stay in local component state until cutoff, so Bulk-O-Matic <code>c9</code> auto-check misses them, and Step 2 fold temp doesn't update target rise.</p>
+          <div class="seam-fix"><strong>Fix:</strong> Write Step 4 volume/dome directly to <code>session</code> in <code>ActiveTrackerTab</code> (matching <code>NowScreen</code>) and align Step 2 temp updates.</div>
+          <div class="seam-loc">ActiveTrackerTab.tsx:65-69, 85, 570-645 &middot; BulkOMaticTab.tsx:141-145</div>
+        </article>
+
+        <article class="seam-card">
+          <span class="seam-severity">LOW &middot; UX &amp; CREDIT</span>
+          <h3>6. Bread Code is missing from Help/References, Footer, and Fridge protein cap</h3>
+          <p>Hendrik Kleinw&auml;chter's method shapes Plan's default UX and Counter mode, yet Help/References and the footer credit only TSJ (while Fridge mode offers no optional low-protein cap for &lt;11.5% flours).</p>
+          <div class="seam-fix"><strong>Fix:</strong> Add <em>The Sourdough Framework</em> to <code>ReferencesTab</code> + footer, and optionally surface a subtle low-protein caution in Fridge mode.</div>
+          <div class="seam-loc">ReferencesTab.tsx &middot; sourdoughData.ts:182-267 &middot; App.tsx:639-650</div>
+        </article>
+      </div>
+    </section>
+
+    <!-- SECTION 6: PRIMARY SOURCES & UNRESOLVED GAPS -->
+    <section id="sources">
+      <div class="section-head">
+        <div>
+          <div class="section-num">06 &mdash; PRIMARY SOURCES &amp; UNRESOLVED EVIDENCE</div>
+          <h2>Grounded citations and open gaps</h2>
+          <p class="section-lead">
+            All quantitative claims above were verified against primary documents and the live codebase; open gaps where primary measurements were not directly retrievable are listed explicitly.
+          </p>
+        </div>
+      </div>
+
+      <div class="sources-grid">
+        <div class="card">
+          <h3>Primary Sources</h3>
+          <ul class="source-list">
+            <li><strong>The Sourdough Journey &mdash; Dough Temping Guide (2024):</strong> 16-row temperature-to-rise table &amp; cold-retard carryover physics &mdash; <a href="https://thesourdoughjourney.com/wp-content/uploads/2024/08/TSJ-Dough-Temping-Guide.pdf" target="_blank" rel="noopener">TSJ-Dough-Temping-Guide.pdf</a></li>
+            <li><strong>The Sourdough Journey &mdash; Appendix 6 Timetables V1.0 (2022):</strong> 60+ measured batches across 66&ndash;74&deg;F &times; 5&ndash;20% starter &mdash; <a href="https://thesourdoughjourney.com/wp-content/uploads/2023/01/Bulk-Fermentation-Timetables-V1.0.pdf" target="_blank" rel="noopener">Bulk-Fermentation-Timetables-V1.0.pdf</a></li>
+            <li><strong>The Sourdough Journey &mdash; Bulk Fermentation Guide (2024) &amp; Video Series:</strong> <a href="https://thesourdoughjourney.com/wp-content/uploads/2024/01/The-Sourdough-Journey-Bulk-Fermentation-Guide-2024.pdf" target="_blank" rel="noopener">2024 Guide PDF</a>, <a href="https://youtu.be/MVUGtiDJ6qY" target="_blank" rel="noopener">Secret of Bulk</a>, <a href="https://youtu.be/YdaBZfzT-QQ" target="_blank" rel="noopener">Bulk-O-Matic</a>, <a href="https://youtu.be/O35PWbLPgCE" target="_blank" rel="noopener">Read a Sourdough Crumb</a></li>
+            <li><strong>The Bread Code &mdash; <em>The Sourdough Framework</em> (Open-Source LaTeX Book):</strong> <code>wheat-sourdough.tex</code>, starter table, protein-to-rise table, aliquot thermal sync &mdash; <a href="https://github.com/hendricius/the-sourdough-framework" target="_blank" rel="noopener">github.com/hendricius/the-sourdough-framework</a> &amp; <a href="https://www.the-sourdough-framework.com" target="_blank" rel="noopener">the-sourdough-framework.com</a></li>
+            <li><strong>The Bread Code &mdash; Articles (Aliquot, pH 4.1&ndash;4.2, Cold Retard):</strong> <a href="https://the-bread-code.io" target="_blank" rel="noopener">the-bread-code.io</a></li>
+            <li><strong>Ferment Repository Local Research &amp; Code:</strong> <code>docs/2026-11-26-fermentation-tables-research.md</code>, <code>src/utils/bulkTimeEstimator.ts</code>, <code>src/utils/fermentCalculations.ts</code>, <code>src/utils/recipe.ts</code>, <code>src/data/sourdoughData.ts</code></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Unresolved / Open Evidence Gaps</h3>
+          <ul class="source-list">
+            <li><strong>Non-20% starter cold-retard carryover:</strong> TSJ Appendix 6 measures <em>bulk time</em> for 5&ndash;20% starter, but no primary TSJ table was found specifying exact downward carryover adjustments to the 30&ndash;100% <em>target rise %</em> when using 5&ndash;10% starter.</li>
+            <li><strong>Exact hourly fridge core-temp curve:</strong> Primary summaries confirm 8&ndash;10h (up to 10&ndash;12h) to reach 38&ndash;39&deg;F and active fermentation above ~50&deg;F, but raw hourly probe measurements (1h, 2h, 4h, 6h) from TSJ's plots were not directly extracted.</li>
+            <li><strong>Bulk-O-Matic V2.0 exact 10th sign:</strong> Confirmed 9 original signs and an expansion to 10 in the 35-page guide; Ferment implements a paraphrased 9-sign sensory list (omitting Time and Windowpane, adding Shoulders, Poke, and Webbing).</li>
+            <li><strong>Exact TBC fermentolyse/Falling Number text:</strong> Verbatim LaTeX paragraphs on exact autolyse/fermentolyse minute ranges and Falling Number enzymatic modifiers were not fetched within the search budget.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer-note">
+      <span>Prepared for the Ferment workspace (<code>/home/chris/Documents/ferment</code>)</span>
+      <span>Self-contained HTML artifact &middot; Works offline</span>
+    </footer>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. THEME TOGGLE
+    // =========================================================================
+    const themeBtn = document.getElementById('themeToggle');
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const savedTheme = (() => { try { return localStorage.getItem('ferment_explainer_theme'); } catch { return null; } })();
+    let currentTheme = savedTheme || (prefersDark ? 'dark' : 'light');
+
+    function applyTheme(t) {
+      currentTheme = t;
+      document.documentElement.setAttribute('data-theme', t);
+      themeBtn.textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
+      try { localStorage.setItem('ferment_explainer_theme', t); } catch {}
+      renderAllCharts();
+    }
+
+    themeBtn.addEventListener('click', () => applyTheme(currentTheme === 'dark' ? 'light' : 'dark'));
+
+    // =========================================================================
+    // 2. ARCHITECTURE PIPELINE DATA & INTERACTION
+    // =========================================================================
+    const PIPELINE_PHASES = [
+      {
+        phase: 'Plan',
+        subtitle: 'Calculator & Water Temp',
+        nodes: [
+          {
+            id: 'plan-temp',
+            step: 'PLAN A',
+            title: 'Room & Dough Temp',
+            brief: 'Defaults dough & water to room temp (70°F); opt-in DDT override.',
+            tags: ['tbc', 'glue'],
+            body: 'Ferment adopts The Bread Code default: set kitchen room temperature once and mix with room-temp water so dough, starter, and aliquot stay thermally locked. Users who want warm-water acceleration can still opt into a 3- or 4-factor DDT calculation.',
+            refs: ['src/App.tsx:429-436 (ferment_room_temp_f = 70)', 'src/components/WaterTempInline.tsx:8-51', 'src/components/DDTCalculator.tsx:111-112'],
+            seam: 'customDdt is not persisted to localStorage (reloading reverts to room-temp water), and editing temp on Plan collapses 4-factor DDT back to 3-factor.'
+          },
+          {
+            id: 'plan-schedule',
+            step: 'PLAN B',
+            title: '8-12h Window & Starter %',
+            brief: 'TBC inverted schedule UX backed by TSJ Appendix 6 math & speed factor.',
+            tags: ['tbc', 'tsj', 'glue'],
+            body: 'Plan opens in "Set the time" mode defaulted to 12h (Bread Code philosophy: stretch bulk to 8-12h for enzyme/flavor development). Under the hood, suggestStarterPct bisects TSJ Appendix 6 (66-74°F × 5-20%) multiplied by your empirical median speed factor from the last 5 completed bakes.',
+            refs: ['src/utils/bulkTimeEstimator.ts:16-38, 158-198', 'src/utils/bulkTimeEstimator.ts:243-278 (calibrateSpeedFactor)', 'src/components/CalculatorTab.tsx:172-173, 272-281'],
+            seam: 'Warm kitchens (≥78°F) in Fridge mode hit "too warm" even at 1% starter because TSJ cuts bulk at 30-40% while Plan asks for a 12h window.'
+          },
+          {
+            id: 'plan-target',
+            step: 'PLAN C',
+            title: 'Target Rise & Proof Mode',
+            brief: 'Fridge uses TSJ temp table + log loop; Counter uses TBC protein bands.',
+            tags: ['tsj', 'tbc'],
+            body: 'Switching Final Proof flips the governing physics. Fridge mode uses TSJ\'s 16-row Dough Temping Guide (30% at 80°F to 100% at 65°F) automatically overridden by your last completed fridge bake within ±1°F. Counter mode switches to The Bread Code\'s flour-protein bands (25% / 50% / 100%).',
+            refs: ['src/data/sourdoughData.ts:3-20 (DOUGH_TEMP_GUIDE)', 'src/utils/bulkTimeEstimator.ts:280-288 (BREAD_CODE_PROTEIN_TARGETS)', 'src/utils/fermentCalculations.ts:42-76'],
+            seam: null
+          },
+          {
+            id: 'plan-recipe',
+            step: 'PLAN D',
+            title: 'Fixed-Weight Recipe & Vessel',
+            brief: '74.5% true hydration at constant ~985g dough; TSJ 1.5× mL volume.',
+            tags: ['glue', 'tsj'],
+            body: 'Changing starter % keeps total flour and total water (starter included) constant so dough weight never shifts. Defaults to a 70%-hydration house starter (vs. TSJ\'s 100%). Starting volume uses Tom\'s 1.5× dry-flour shorthand rounded to 50 mL cutoffs.',
+            refs: ['src/utils/recipe.ts:36-72 (BASE_RECIPE, buildRecipe)', 'src/utils/fermentCalculations.ts:109-133', 'src/components/RecipeTab.tsx:34, 129'],
+            seam: 'RecipeTab hardcodes 100% starter (77.3% true hydration) while Plan defaults to 70% starter (74.5%), and Step 3\'s 1.5× volume hint uses addedFlour (which rises at 5% starter even though total dough weight stays ~985g).'
+          }
+        ]
+      },
+      {
+        phase: 'Bake (1–5)',
+        subtitle: 'Mix, Folds & Bulk',
+        nodes: [
+          {
+            id: 'step-1',
+            step: 'STEP 1',
+            title: 'Mix, 30m Fermentolyse & Salt',
+            brief: 'Hold back salt for 30 min; bulk clock starts when starter hits flour.',
+            tags: ['glue', 'tbc'],
+            body: 'Step 1 splits into three phases: mix flour, room-temp water, and starter first (stamping mixTime and starting a 30m fermentolyse timer while holding salt back), then pinch in salt (saltAddedTime) and launch the 30m fold timer.',
+            refs: ['src/hooks/useBakeRuntime.ts:24, 36-37', 'src/components/NowScreen.tsx:234-260, 518-638', 'src/components/ActiveTrackerTab.tsx:282-312'],
+            seam: null
+          },
+          {
+            id: 'step-2',
+            step: 'STEP 2',
+            title: 'Fold Rounds (3–5 × 30m)',
+            brief: 'Stretch & fold or coil fold every 30 min; probe temp on final fold.',
+            tags: ['tsj', 'seam'],
+            body: 'Logs unlimited Stretch & Fold or Coil Fold rounds with 30-minute timers (guiding 3 to 5 rounds). Updating dough temp recalculates target rise in Fridge mode and leaves target rise locked in Counter mode.',
+            refs: ['src/components/NowScreen.tsx:141-158, 260-271, 638-667', 'src/components/ActiveTrackerTab.tsx:67-106'],
+            seam: 'Adjusting dough temp on NowScreen overwrites Plan\'s logged calibration with raw getGuideForTemperature, while ActiveTrackerTab\'s fold log updates temp without updating targetRisePercent.'
+          },
+          {
+            id: 'step-3',
+            step: 'STEP 3',
+            title: 'Vessel Mark & Center Temp',
+            brief: 'Straight-sided vessel + post-fold probe locks tape cutoff line.',
+            tags: ['tsj', 'seam'],
+            body: 'Moves dough into a straight-sided clear vessel, confirms starting mL and center dough temperature, and locks the tape line for bulk cutoff.',
+            refs: ['src/components/NowScreen.tsx:669-715', 'src/utils/fermentCalculations.ts:121-133'],
+            seam: 'Helper caption calculates addedFlour × 1.5, which drifts upward at 5-10% starter under fixed-dough-weight scaling.'
+          },
+          {
+            id: 'step-4',
+            step: 'STEP 4',
+            title: 'Monitor Rise & Bulk-O-Matic',
+            brief: 'Flat or dome midpoint (low+high)/2 + 9 sensory readiness signs.',
+            tags: ['tsj', 'seam'],
+            body: 'Tracks live mL rise with a Flat vs. Domed (wall low point + crown apex) toggle, prompts Bulk-O-Matic confirmation at ≥76°F, and auto-checks criterion c9 when volume meets cutoff (≥8/9 signs = Ready to shape).',
+            refs: ['src/components/NowScreen.tsx:720-850', 'src/components/BulkOMaticTab.tsx:28-51', 'src/data/sourdoughData.ts:29-102'],
+            seam: 'ActiveTrackerTab keeps dome and volume readings in local state until cutoff (breaking Bulk-O-Matic c9 sync), and Bulk-O-Matic "Shape now" returns to Step 4 without advancing to Step 5.'
+          },
+          {
+            id: 'step-5',
+            step: 'STEP 5',
+            title: 'Divide, Preshape & Bench Rest',
+            brief: 'Gentle preshape, 25–30 min bench rest, shape into banneton.',
+            tags: ['tsj'],
+            body: 'Standard TSJ preshape-and-rest transition with a 30-minute bench rest timer before final shaping.',
+            refs: ['src/components/NowScreen.tsx:852-869', 'src/components/ActiveTrackerTab.tsx:665-690'],
+            seam: 'ActiveTrackerTab Step 5 button hardcodes "Continue to cold retard" even when proofMode is Counter.'
+          }
+        ]
+      },
+      {
+        phase: 'Proof & Close',
+        subtitle: 'Steps 6–9 & Log',
+        nodes: [
+          {
+            id: 'step-6',
+            step: 'STEP 6',
+            title: 'Final Proof (Fridge or Counter)',
+            brief: 'TSJ 8–16h @ 37–39°F cold retard OR TBC ~2.5h counter + poke test.',
+            tags: ['tsj', 'tbc'],
+            body: 'Cleanest fork in the app: Fridge mode runs TSJ\'s 8-16h (default 14h) cold retard with the 39°F cooling-curve explainer; Counter mode switches to The Bread Code\'s ~2.5h counter proof with the gentle poke-test cue.',
+            refs: ['src/components/NowScreen.tsx:871-927', 'src/components/ActiveTrackerTab.tsx:695-782'],
+            seam: null
+          },
+          {
+            id: 'step-7',
+            step: 'STEP 7',
+            title: 'Preheat, Score & Bake',
+            brief: '45m Dutch oven preheat (500°F), 20m lid on / 20m off (450°F), 90m cool.',
+            tags: ['tsj'],
+            body: 'Four sequential timer presets covering Dutch oven preheat, covered steam bake, uncovered crust bake, and TSJ\'s mandatory 90-minute cooldown before slicing.',
+            refs: ['src/components/NowScreen.tsx:357-367, 945-968', 'src/components/ActiveTrackerTab.tsx:785-855'],
+            seam: 'Step 7 hint still says "bake straight from the fridge" in Counter mode.'
+          },
+          {
+            id: 'step-8-9',
+            step: 'STEPS 8–9',
+            title: '5-Stage Crumb & Calibration',
+            brief: 'TSJ ±15% / ±10% / 0% crumb read loops back into Plan.',
+            tags: ['tsj', 'seam'],
+            body: 'Scores cooled crumb across TSJ\'s 5 stages (severely underproofed +15% through severely overproofed -15%), records calibrationAdjustmentPercent, and saves the completed bake to Log.',
+            refs: ['src/data/sourdoughData.ts:104-180', 'src/utils/fermentCalculations.ts:4-27', 'src/components/NowScreen.tsx:970-1021'],
+            seam: 'Counter-mode bakes still display 39°F fridge remedies and promise automatic calibration in Plan, even though Plan intentionally excludes counter bakes from fridge auto-calibration.'
+          },
+          {
+            id: 'log-screen',
+            step: 'LOG',
+            title: 'Baker\'s Log & Speed Factor',
+            brief: 'History, JSON/Markdown export, per-temp next targets & starter speed.',
+            tags: ['tsj', 'glue', 'seam'],
+            body: 'Persists completed bakes, calculates your empirical starter speed factor from the last 5 logs (actual/predicted bulk hours), surfaces per-temperature next-bake targets, and offers one-tap "Calibrate next bake".',
+            refs: ['src/components/BakersLogTab.tsx:98, 234-246, 406-447', 'src/utils/bulkTimeEstimator.ts:243-278'],
+            seam: 'CalibrationInsights does not exclude Counter logs or bake-sample-1, and expanded log cards + Markdown export hardcode "Cold Retard: 14h in fridge".'
+          }
+        ]
+      }
+    ];
+
+    const TAG_LABELS = {
+      tsj: 'TSJ',
+      tbc: 'Bread Code',
+      glue: 'Custom Glue',
+      seam: 'Seam'
+    };
+
+    const allNodes = PIPELINE_PHASES.flatMap(p => p.nodes);
+    let selectedNodeId = 'plan-schedule';
+    let activeFilter = 'all';
+
+    function renderPipeline() {
+      const grid = document.getElementById('pipelineGrid');
+      grid.innerHTML = '';
+
+      PIPELINE_PHASES.forEach(group => {
+        const row = document.createElement('div');
+        row.className = 'phase-row';
+
+        const label = document.createElement('div');
+        label.className = 'phase-label';
+        label.innerHTML = `<strong>${group.phase}</strong><span>${group.subtitle}</span>`;
+        row.appendChild(label);
+
+        const nodesWrap = document.createElement('div');
+        nodesWrap.className = 'nodes-row';
+
+        group.nodes.forEach(node => {
+          const hasSeam = Boolean(node.seam);
+          const matches =
+            activeFilter === 'all' ||
+            (activeFilter === 'seam' ? hasSeam : node.tags.includes(activeFilter));
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'stage-node' + (node.id === selectedNodeId ? ' selected' : '') + (matches ? '' : ' dimmed');
+          btn.setAttribute('aria-pressed', node.id === selectedNodeId ? 'true' : 'false');
+
+          const tagsToRender = hasSeam && !node.tags.includes('seam') ? [...node.tags, 'seam'] : node.tags;
+          const tagsHtml = tagsToRender.map(t => `<span class="mini-tag ${t}">${TAG_LABELS[t]}</span>`).join('');
+
+          btn.innerHTML = `
+            <div class="stage-node-top">
+              <span class="stage-step">${node.step}</span>
+              <span class="node-tags">${tagsHtml}</span>
+            </div>
+            <div class="stage-title">${node.title}</div>
+            <div class="stage-brief">${node.brief}</div>
+          `;
+
+          btn.addEventListener('click', () => {
+            selectedNodeId = node.id;
+            renderPipeline();
+            renderInspector();
+          });
+
+          nodesWrap.appendChild(btn);
+        });
+
+        row.appendChild(nodesWrap);
+        grid.appendChild(row);
+      });
+    }
+
+    function renderInspector() {
+      const node = allNodes.find(n => n.id === selectedNodeId) || allNodes[0];
+      const tagsToRender = node.seam && !node.tags.includes('seam') ? [...node.tags, 'seam'] : node.tags;
+      document.getElementById('inspTags').innerHTML = tagsToRender
+        .map(t => `<span class="mini-tag ${t}">${TAG_LABELS[t]}</span>`)
+        .join('');
+      document.getElementById('inspTitle').textContent = `${node.step} — ${node.title}`;
+      document.getElementById('inspBody').textContent = node.body;
+
+      const seamBox = document.getElementById('inspSeam');
+      if (node.seam) {
+        seamBox.style.display = 'block';
+        seamBox.innerHTML = `<strong>Code seam noticed:</strong> ${node.seam}`;
+      } else {
+        seamBox.style.display = 'none';
+      }
+
+      const refsList = document.getElementById('inspRefs');
+      refsList.innerHTML = node.refs.map(r => `<li>${r}</li>`).join('');
+    }
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        renderPipeline();
+      });
+    });
+
+    // =========================================================================
+    // 3. EXACT FERMENT MATH ENGINE (TSJ + BREAD CODE)
+    // =========================================================================
+    const TSJ_TABLE = {
+      80: 30, 79: 30, 78: 40, 77: 40, 76: 50, 75: 50,
+      74: 55, 73: 60, 72: 65, 71: 70, 70: 75,
+      69: 80, 68: 85, 67: 90, 66: 95, 65: 100
+    };
+
+    const TBC_PROTEIN = {
+      p8: { label: '8–10%', rise: 25, desc: 'Weak / European cake-to-AP flour' },
+      p10: { label: '10–12%', rise: 50, desc: 'All-purpose / medium wheat flour' },
+      p12: { label: '12–15%', rise: 100, desc: 'Strong US bread flour (~12.7% KA)' },
+      p15: { label: '>15%', rise: 100, desc: 'High-gluten / Manitoba flour (capped 100%)' }
+    };
+
+    const GRID_TEMPS = [66, 68, 70, 72, 74];
+    const GRID_STARTERS = [5, 10, 15, 20];
+    const TSJ_75 = [
+      [18.5, 17.0, 14.5, 13.0],
+      [18.0, 15.5, 13.5, 12.0],
+      [17.5, 15.0, 13.0, 11.5],
+      [16.5, 14.0, 12.5, 10.5],
+      [14.0, 12.5, 10.5, 8.5]
+    ];
+    const TSJ_100 = [
+      [20.0, 18.5, 16.5, 14.5],
+      [19.5, 17.5, 15.5, 14.0],
+      [19.0, 17.0, 15.0, 13.0],
+      [17.5, 15.0, 13.5, 11.5],
+      [15.5, 14.0, 11.5, 9.5]
+    ];
+
+    function fitted(tempF, starterPct, fit) {
+      const c = (tempF - 32) * (5 / 9);
+      return fit.a * Math.exp(fit.b * c) * Math.pow(starterPct, fit.c);
+    }
+
+    function interpGrid(tempF, starterPct, grid) {
+      let ti = 0;
+      for (let i = 0; i < GRID_TEMPS.length - 1; i++) {
+        if (tempF >= GRID_TEMPS[i]) ti = i;
+      }
+      let si = 0;
+      for (let j = 0; j < GRID_STARTERS.length - 1; j++) {
+        if (starterPct >= GRID_STARTERS[j]) si = j;
+      }
+      const u = (tempF - GRID_TEMPS[ti]) / (GRID_TEMPS[ti + 1] - GRID_TEMPS[ti]);
+      const v = (Math.log(starterPct) - Math.log(GRID_STARTERS[si])) /
+                (Math.log(GRID_STARTERS[si + 1]) - Math.log(GRID_STARTERS[si]));
+      const lnVal =
+        (1 - u) * (1 - v) * Math.log(grid[ti][si]) +
+        u * (1 - v) * Math.log(grid[ti + 1][si]) +
+        (1 - u) * v * Math.log(grid[ti][si + 1]) +
+        u * v * Math.log(grid[ti + 1][si + 1]);
+      return Math.exp(lnVal);
+    }
+
+    function gridOrScaled(tempF, starterPct, grid, fit) {
+      const tC = Math.min(74, Math.max(66, tempF));
+      const sC = Math.min(20, Math.max(5, starterPct));
+      const base = interpGrid(tC, sC, grid);
+      if (tC === tempF && sC === starterPct) return base;
+      return base * (fitted(tempF, starterPct, fit) / fitted(tC, sC, fit));
+    }
+
+    function estimateBulkHours(tempF, starterPct, targetRise) {
+      const FIT_75 = { a: 119.9, b: -0.069, c: -0.298 };
+      const FIT_100 = { a: 134.45, b: -0.0727, c: -0.27 };
+      const t75 = gridOrScaled(tempF, starterPct, TSJ_75, FIT_75);
+      const t100 = gridOrScaled(tempF, starterPct, TSJ_100, FIT_100);
+      let hours;
+      if (targetRise >= 75 && targetRise <= 100) {
+        const w = Math.log(targetRise / 75) / Math.log(100 / 75);
+        hours = Math.exp(Math.log(t75) * (1 - w) + Math.log(t100) * w);
+      } else if (targetRise < 75) {
+        hours = t75 * Math.pow(targetRise / 75, 0.362);
+      } else {
+        hours = t100 * Math.pow(targetRise / 100, 0.362);
+      }
+      const measured = tempF >= 66 && tempF <= 74 && starterPct >= 5 && starterPct <= 20 && targetRise >= 75 && targetRise <= 100;
+      return { hours: Math.round(hours * 2) / 2, measured };
+    }
+
+    // Simulator State
+    const sim = {
+      tempF: 70,
+      protein: 'p12',
+      proof: 'fridge',
+      starter: 20
+    };
+
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    function updateSimulator() {
+      const tempC = ((sim.tempF - 32) * 5 / 9).toFixed(1);
+      const tsjRise = TSJ_TABLE[sim.tempF] ?? 75;
+      const tbcInfo = TBC_PROTEIN[sim.protein];
+      const tbcRise = tbcInfo.rise;
+      const safeRise = sim.proof === 'fridge' ? Math.min(tsjRise, tbcRise) : tbcRise;
+      const est = estimateBulkHours(sim.tempF, sim.starter, safeRise);
+
+      document.getElementById('simTempVal').textContent = `${sim.tempF}°F (${tempC}°C)`;
+      document.getElementById('simProteinVal').textContent = tbcInfo.label;
+      document.getElementById('simProofVal').textContent = sim.proof === 'fridge' ? 'Fridge (39°F)' : 'Counter (~2–3h)';
+      document.getElementById('simStarterVal').textContent = `${sim.starter}%`;
+
+      document.getElementById('outTsj').textContent = `+${tsjRise}%`;
+      document.getElementById('outTbc').textContent = `+${tbcRise}%`;
+      document.getElementById('outSafe').textContent = `+${safeRise}%`;
+      document.getElementById('outSafeRule').textContent =
+        sim.proof === 'fridge' ? 'min(TSJ, TBC ceiling)' : 'TBC protein target';
+      document.getElementById('outHours').textContent = `${est.hours.toFixed(1).replace(/\.0$/, '')}h${est.measured ? '' : '*'}`;
+      document.getElementById('outMeasured').textContent = est.measured ? 'TSJ Appendix 6 measured' : 'Extrapolated outside grid';
+
+      const verdictEl = document.getElementById('simVerdict');
+      if (sim.proof === 'counter') {
+        verdictEl.className = 'verdict-banner ok';
+        verdictEl.innerHTML = `<strong>Counter Proof (Bread Code governs):</strong> Without an overnight fridge cool-down, TSJ's +${tsjRise}% cold-retard cutoff does not apply. Target <strong>+${tbcRise}%</strong> for ${tbcInfo.label} flour, then finish ~2–3h on the counter using the gentle poke test.`;
+      } else if (tbcRise - tsjRise >= 25) {
+        verdictEl.className = 'verdict-banner warn';
+        verdictEl.innerHTML = `<strong>Overproofing Collision (+${tbcRise - tsjRise}% gap):</strong> At ${sim.tempF}°F entering a 39°F fridge, following The Bread Code's +${tbcRise}% protein ceiling will severely overproof during the 8–10h cool-down. <strong>Follow TSJ (+${tsjRise}%)</strong>.${sim.starter <= 10 ? ' Note: at ' + sim.starter + '% starter, carryover is slightly slower than TSJ\'s 20% baseline—expect +5–10% higher after one calibration bake.' : ''}`;
+      } else if (tsjRise - tbcRise >= 15) {
+        verdictEl.className = 'verdict-banner warn';
+        verdictEl.innerHTML = `<strong>Weak-Flour Collapse Collision (+${tsjRise - tbcRise}% gap):</strong> TSJ's +${tsjRise}% cutoff assumes ~12.7% bread flour. Pushing ${tbcInfo.label} flour to +${tsjRise}% risks gluten tearing and flat loaves. <strong>Cap at The Bread Code's +${tbcRise}% ceiling</strong> and step up +10% only if crumb reads underproofed.`;
+      } else {
+        verdictEl.className = 'verdict-banner ok';
+        verdictEl.innerHTML = `<strong>Aligned Sweet Spot:</strong> At ${sim.tempF}°F with ${tbcInfo.label} flour and overnight fridge retard, TSJ (+${tsjRise}%) and The Bread Code (+${tbcRise}%) sit cleanly within range. Target <strong>+${safeRise}%</strong>${est.hours >= 8 && est.hours <= 12 ? ' — and ' + est.hours + 'h lands right inside Bread Code\'s 8–12h enzymatic window.' : '.'}`;
+      }
+
+      renderCollisionChart();
+    }
+
+    // =========================================================================
+    // 4. QUANTITATIVE SVG CHARTS
+    // =========================================================================
+    function renderCollisionChart() {
+      const svg = document.getElementById('collisionChart');
+      const W = 680, H = 300;
+      const pad = { top: 22, right: 28, bottom: 44, left: 54 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const x = temp => pad.left + ((temp - 65) / 15) * plotW;
+      const y = pct => pad.top + plotH - ((pct - 10) / 100) * plotH;
+
+      const tsjColor = cssVar('--tsj');
+      const tbcColor = cssVar('--tbc');
+      const seamColor = cssVar('--seam');
+      const border = cssVar('--border');
+      const ink = cssVar('--ink-primary');
+      const muted = cssVar('--ink-muted');
+      const surface = cssVar('--bg-surface');
+
+      const temps = [];
+      for (let t = 65; t <= 80; t++) temps.push(t);
+
+      const tbcRise = TBC_PROTEIN[sim.protein].rise;
+      const tsjPts = temps.map(t => [x(t), y(TSJ_TABLE[t])]);
+      const tsjPath = tsjPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+
+      // Shaded collision zones (in fridge mode)
+      let zoneOverproof = '';
+      let zoneCollapse = '';
+      if (sim.proof === 'fridge') {
+        const warmPts = temps.filter(t => tbcRise > TSJ_TABLE[t]);
+        if (warmPts.length > 0) {
+          const topEdge = warmPts.map(t => `${x(t).toFixed(1)},${y(tbcRise).toFixed(1)}`).join(' L');
+          const botEdge = [...warmPts].reverse().map(t => `${x(t).toFixed(1)},${y(TSJ_TABLE[t]).toFixed(1)}`).join(' L');
+          zoneOverproof = `<path d="M${topEdge} L${botEdge} Z" fill="${tsjColor}" fill-opacity="0.13" />`;
+        }
+        const coolPts = temps.filter(t => TSJ_TABLE[t] > tbcRise);
+        if (coolPts.length > 0) {
+          const topEdge = coolPts.map(t => `${x(t).toFixed(1)},${y(TSJ_TABLE[t]).toFixed(1)}`).join(' L');
+          const botEdge = [...coolPts].reverse().map(t => `${x(t).toFixed(1)},${y(tbcRise).toFixed(1)}`).join(' L');
+          zoneCollapse = `<path d="M${topEdge} L${botEdge} Z" fill="${seamColor}" fill-opacity="0.16" />`;
+        }
+      }
+
+      // Safe bounded path in fridge mode
+      const safePts = temps.map(t => [x(t), y(sim.proof === 'fridge' ? Math.min(TSJ_TABLE[t], tbcRise) : tbcRise)]);
+      const safePath = safePts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+
+      const yTicks = [25, 50, 75, 100];
+      const xTicks = [65, 68, 70, 72, 75, 78, 80];
+
+      const curTsj = TSJ_TABLE[sim.tempF];
+      const curSafe = sim.proof === 'fridge' ? Math.min(curTsj, tbcRise) : tbcRise;
+
+      svg.innerHTML = `
+        <!-- Grid -->
+        ${yTicks.map(v => `
+          <line x1="${pad.left}" y1="${y(v)}" x2="${W - pad.right}" y2="${y(v)}" stroke="${border}" stroke-dasharray="3 4"/>
+          <text x="${pad.left - 10}" y="${y(v) + 4}" text-anchor="end" font-size="11.5" fill="${muted}" font-family="ui-monospace, monospace">+${v}%</text>
+        `).join('')}
+
+        ${xTicks.map(t => `
+          <line x1="${x(t)}" y1="${pad.top}" x2="${x(t)}" y2="${H - pad.bottom}" stroke="${border}" stroke-opacity="0.5"/>
+          <text x="${x(t)}" y="${H - pad.bottom + 18}" text-anchor="middle" font-size="11.5" fill="${muted}" font-family="ui-monospace, monospace">${t}°F</text>
+        `).join('')}
+
+        <text x="${pad.left + plotW / 2}" y="${H - 6}" text-anchor="middle" font-size="12" font-weight="600" fill="${muted}">Dough / Room Temperature (°F)</text>
+
+        <!-- Collision Zones -->
+        ${zoneOverproof}
+        ${zoneCollapse}
+
+        <!-- Bread Code Protein Ceiling -->
+        <line x1="${pad.left}" y1="${y(tbcRise)}" x2="${W - pad.right}" y2="${y(tbcRise)}" stroke="${tbcColor}" stroke-width="2.5" stroke-dasharray="7 5"/>
+        <text x="${W - pad.right - 4}" y="${y(tbcRise) - 7}" text-anchor="end" font-size="11.5" font-weight="700" fill="${tbcColor}">Bread Code (${TBC_PROTEIN[sim.protein].label}): +${tbcRise}%</text>
+
+        <!-- TSJ Carryover Curve -->
+        <path d="${tsjPath}" fill="none" stroke="${tsjColor}" stroke-width="2.5" stroke-opacity="${sim.proof === 'fridge' ? 1 : 0.35}"/>
+        <text x="${x(78.5)}" y="${y(30) + 18}" text-anchor="end" font-size="11.5" font-weight="700" fill="${tsjColor}" fill-opacity="${sim.proof === 'fridge' ? 1 : 0.45}">TSJ Fridge Cutoff (30–100%)</text>
+
+        <!-- Safe Bounded Curve -->
+        <path d="${safePath}" fill="none" stroke="${ink}" stroke-width="3.5" stroke-opacity="0.22"/>
+
+        <!-- Vertical Tracker Line -->
+        <line x1="${x(sim.tempF)}" y1="${pad.top}" x2="${x(sim.tempF)}" y2="${H - pad.bottom}" stroke="${ink}" stroke-width="1" stroke-dasharray="2 3" stroke-opacity="0.5"/>
+
+        <!-- Gap Connector -->
+        ${Math.abs(curTsj - tbcRise) >= 5 && sim.proof === 'fridge' ? `
+          <line x1="${x(sim.tempF)}" y1="${y(curTsj)}" x2="${x(sim.tempF)}" y2="${y(tbcRise)}" stroke="${seamColor}" stroke-width="2.5"/>
+        ` : ''}
+
+        <!-- Points -->
+        <circle cx="${x(sim.tempF)}" cy="${y(curTsj)}" r="5" fill="${tsjColor}" stroke="${surface}" stroke-width="2"/>
+        <rect x="${x(sim.tempF) - 4.5}" y="${y(tbcRise) - 4.5}" width="9" height="9" rx="1.5" fill="${tbcColor}" stroke="${surface}" stroke-width="2"/>
+        <circle cx="${x(sim.tempF)}" cy="${y(curSafe)}" r="7.5" fill="none" stroke="${ink}" stroke-width="2.2"/>
+      `;
+    }
+
+    function renderCarryoverChart() {
+      const svg = document.getElementById('carryoverChart');
+      const tsjColor = cssVar('--tsj');
+      const glueColor = cssVar('--glue');
+      const tbcColor = cssVar('--tbc');
+      const border = cssVar('--border');
+      const ink = cssVar('--ink-primary');
+      const muted = cssVar('--ink-muted');
+
+      // Scale: 0 to 100% total fermentation rise equivalent across x = 115..465 (width 350)
+      const x0 = 118, wMax = 340;
+      const sx = pct => (pct / 100) * wMax;
+
+      svg.innerHTML = `
+        <!-- Reference 75% convergence line -->
+        <line x1="${x0 + sx(75)}" y1="24" x2="${x0 + sx(75)}" y2="178" stroke="${ink}" stroke-width="1.5" stroke-dasharray="4 4" stroke-opacity="0.6"/>
+        <text x="${x0 + sx(75)}" y="16" text-anchor="middle" font-size="11.5" font-weight="700" fill="${ink}">~75–85% final proof target</text>
+
+        <!-- Row 1: 80F dough -->
+        <text x="108" y="64" text-anchor="end" font-size="13" font-weight="700" fill="${ink}">80°F dough</text>
+        <text x="108" y="80" text-anchor="end" font-size="11" fill="${muted}">Cut at 30%</text>
+        <rect x="${x0}" y="46" width="${sx(30)}" height="36" rx="4" fill="${tsjColor}"/>
+        <text x="${x0 + sx(15)}" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">30% bulk</text>
+        <rect x="${x0 + sx(30) + 2}" y="46" width="${sx(10) - 2}" height="36" rx="3" fill="${glueColor}"/>
+        <text x="${x0 + sx(35)}" y="68" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">+10</text>
+        <rect x="${x0 + sx(40) + 2}" y="46" width="${sx(35) - 2}" height="36" rx="4" fill="${tbcColor}"/>
+        <text x="${x0 + sx(57.5)}" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">+35% fridge chill</text>
+
+        <!-- Row 2: 70F dough -->
+        <text x="108" y="136" text-anchor="end" font-size="13" font-weight="700" fill="${ink}">70°F dough</text>
+        <text x="108" y="152" text-anchor="end" font-size="11" fill="${muted}">Cut at 75%</text>
+        <rect x="${x0}" y="118" width="${sx(75)}" height="36" rx="4" fill="${tsjColor}" fill-opacity="0.82"/>
+        <text x="${x0 + sx(37.5)}" y="140" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">75% bulk fermentation</text>
+        <rect x="${x0 + sx(75) + 2}" y="118" width="${sx(10) - 2}" height="36" rx="3" fill="${tbcColor}" fill-opacity="0.75"/>
+        <text x="${x0 + sx(80)}" y="140" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">+10</text>
+
+        <!-- Axis & Legend -->
+        <line x1="${x0}" y1="178" x2="${x0 + wMax}" y2="178" stroke="${border}"/>
+        ${[0, 25, 50, 75, 100].map(v => `
+          <text x="${x0 + sx(v)}" y="195" text-anchor="middle" font-size="11" fill="${muted}" font-family="ui-monospace, monospace">${v}%</text>
+        `).join('')}
+
+        <rect x="${x0}" y="208" width="10" height="10" rx="2" fill="${tsjColor}"/>
+        <text x="${x0 + 15}" y="217" font-size="11.5" fill="${muted}">Bulk rise</text>
+        <rect x="${x0 + 82}" y="208" width="10" height="10" rx="2" fill="${glueColor}"/>
+        <text x="${x0 + 97}" y="217" font-size="11.5" fill="${muted}">Bench/shape</text>
+        <rect x="${x0 + 185}" y="208" width="10" height="10" rx="2" fill="${tbcColor}"/>
+        <text x="${x0 + 200}" y="217" font-size="11.5" fill="${muted}">Fridge cool-down (&gt;50°F)</text>
+      `;
+    }
+
+    function renderAliquotChart() {
+      const svg = document.getElementById('aliquotChart');
+      const tsjColor = cssVar('--tsj');
+      const tbcColor = cssVar('--tbc');
+      const seamColor = cssVar('--seam');
+      const border = cssVar('--border');
+      const ink = cssVar('--ink-primary');
+      const muted = cssVar('--ink-muted');
+
+      // Time 0..5h on x = 62..468; Temp 66..80F on y = 180..32
+      const x = h => 62 + (h / 5) * 406;
+      const y = f => 180 - ((f - 66) / 14) * 148;
+
+      // Illustrative thermal equilibration curves in a 68F room after 78F warm DDT mix:
+      // 1 kg main dough cools slowly; 40 g aliquot drops rapidly toward 68F ambient.
+      const mainPts = [[0,78],[0.5,77.2],[1,76.3],[2,74.5],[3,72.8],[4,71.2],[5,70.0]];
+      const aliqPts = [[0,78],[0.5,73.0],[1,70.2],[2,68.6],[3,68.1],[4,68.0],[5,68.0]];
+
+      const toPath = pts => pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ');
+      const areaPts = [...mainPts, ...[...aliqPts].reverse()];
+      const areaPath = toPath(areaPts) + ' Z';
+
+      svg.innerHTML = `
+        ${[68, 72, 76, 80].map(f => `
+          <line x1="62" y1="${y(f)}" x2="468" y2="${y(f)}" stroke="${border}" stroke-dasharray="3 4"/>
+          <text x="54" y="${y(f) + 4}" text-anchor="end" font-size="11" fill="${muted}" font-family="ui-monospace, monospace">${f}°F</text>
+        `).join('')}
+
+        <!-- Ambient room baseline -->
+        <line x1="62" y1="${y(68)}" x2="468" y2="${y(68)}" stroke="${tbcColor}" stroke-width="1.8" stroke-dasharray="6 4"/>
+        <text x="466" y="${y(68) + 14}" text-anchor="end" font-size="11" font-weight="600" fill="${tbcColor}">68°F room temp (both locked here if using room-temp water)</text>
+
+        <!-- Divergence area -->
+        <path d="${areaPath}" fill="${seamColor}" fill-opacity="0.16"/>
+
+        <!-- Main dough curve -->
+        <path d="${toPath(mainPts)}" fill="none" stroke="${tsjColor}" stroke-width="2.8"/>
+        <text x="${x(2.7)}" y="${y(75.6)}" font-size="11.5" font-weight="700" fill="${tsjColor}">1 kg main dough (holds heat)</text>
+
+        <!-- Aliquot curve -->
+        <path d="${toPath(aliqPts)}" fill="none" stroke="${seamColor}" stroke-width="2.5"/>
+        <text x="${x(1.55)}" y="${y(69.6)}" font-size="11.5" font-weight="700" fill="${seamColor}">40 g aliquot (cools fast &rarr; lags behind)</text>
+
+        <!-- X axis -->
+        <line x1="62" y1="180" x2="468" y2="180" stroke="${border}"/>
+        ${[0, 1, 2, 3, 4, 5].map(h => `
+          <text x="${x(h)}" y="198" text-anchor="middle" font-size="11" fill="${muted}" font-family="ui-monospace, monospace">${h}h</text>
+        `).join('')}
+        <text x="265" y="218" text-anchor="middle" font-size="11.5" fill="${muted}">Hours after warm-water DDT mix (illustrative thermal inertia)</text>
+      `;
+    }
+
+    function renderAllCharts() {
+      renderCollisionChart();
+      renderCarryoverChart();
+      renderAliquotChart();
+    }
+
+    // Wire Simulator Controls
+    document.getElementById('simTemp').addEventListener('input', e => {
+      sim.tempF = Number(e.target.value);
+      updateSimulator();
+    });
+
+    document.getElementById('simStarter').addEventListener('input', e => {
+      sim.starter = Number(e.target.value);
+      updateSimulator();
+    });
+
+    document.querySelectorAll('[data-protein]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sim.protein = btn.dataset.protein;
+        document.querySelectorAll('[data-protein]').forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        updateSimulator();
+      });
+    });
+
+    document.querySelectorAll('[data-proof]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sim.proof = btn.dataset.proof;
+        document.querySelectorAll('[data-proof]').forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        updateSimulator();
+      });
+    });
+
+    // =========================================================================
+    // 5. BAKER PROFILE INTERACTIVE SELECTOR
+    // =========================================================================
+    const PROFILES = [
+      {
+        id: 'cold-retard',
+        label: 'Overnight Cold-Retard Baker',
+        badge: 'Favor TSJ + TBC Scheduler',
+        badgeStyle: 'background:var(--tsj-bg);color:var(--tsj);',
+        title: 'Best default for most US bread-flour home bakers',
+        why: 'When dough enters a 39°F fridge overnight, thermal carryover is your #1 risk. TSJ\'s dough-temp table, straight-sided vessel, and ±10%/15% crumb calibration directly control it—while Bread Code\'s room-temp water and 8–12h starter-% solver make planning effortless.',
+        rules: [
+          'Leave Plan on Fridge mode with room-temp water (70°F default).',
+          'Let Ferment solve starter % for an 8–12h schedule; use a straight-sided vessel + probe, not an aliquot jar if you ever warm the water.',
+          'Check fridge stays ≤39°F (4°C), wait 90 min before slicing, and log every crumb outcome so Plan auto-calibrates.'
+        ]
+      },
+      {
+        id: 'same-day',
+        label: 'Same-Day Counter Baker',
+        badge: 'Favor The Bread Code',
+        badgeStyle: 'background:var(--tbc-bg);color:var(--tbc);',
+        title: 'Skip TSJ\'s fridge cutoffs when baking the same day',
+        why: 'TSJ explicitly warns its 30–50% warm-dough cutoffs assume 8–10 hours of fridge carryover. Without a cold retard, Bread Code\'s flour-protein ceiling, room-temp water, aliquot jar, and counter poke test map cleanly to same-day baking.',
+        rules: [
+          'Switch Plan to Counter mode and pick your flour protein band (10–12% AP → +50%, 12–15% bread → +100%).',
+          'Keep water at room temp so a small aliquot jar stays thermally synced to the main dough.',
+          'Use Step 6\'s 2–3h counter proof timer and finish on a slow halfway spring-back poke test.'
+        ]
+      },
+      {
+        id: 'flour-switcher',
+        label: 'Flour / Whole-Grain Switcher',
+        badge: 'Combine (Bounded Ceiling)',
+        badgeStyle: 'background:var(--glue-bg);color:var(--glue);',
+        title: 'Cap TSJ\'s cool-dough targets with Bread Code\'s gluten ceiling',
+        why: 'TSJ\'s 12.7% bread-flour table over-pushes 9–11% European/AP flours and high-enzyme whole grains (rye, spelt, fresh-milled), causing gluten collapse before hitting 75–100% rise. Bounding by min(TSJ, TBC ceiling) prevents soup.',
+        rules: [
+          'For <11.5% protein or >25% whole grain, cap bulk cutoff at 25–50% even in a cool 68°F kitchen.',
+          'Watch tactile signs (tacky not sticky, springy boing, Bulk-O-Matic wobble) or a pH meter (4.1–4.2) alongside volume.',
+          'Step target rise up +10% on subsequent bakes only if the crumb reads underproofed.'
+        ]
+      },
+      {
+        id: 'beginner',
+        label: 'Beginner Building Repeatable Loaves',
+        badge: 'Pick One Pure Loop First',
+        badgeStyle: 'background:var(--bg-subtle);color:var(--ink-primary);border:1px solid var(--border-strong);',
+        title: 'Master one variable loop before tuning both',
+        why: 'Mixing DDT warm water with an aliquot jar or toggling flours, starter %, and proof modes simultaneously makes crumb diagnosis impossible. Lock flour, water temp, and vessel for 3–5 bakes first.',
+        rules: [
+          'Simplest path in Ferment: Fridge mode, 12–13% bread flour, room-temp water, 15–20% starter, straight-sided container.',
+          'Change ONLY the target rise % by ±10% between bakes until your crumb hits "Nicely proofed".',
+          'Once locked in, start using Bread Code\'s starter % lever to shift your bake schedule.'
+        ]
+      },
+      {
+        id: 'optimizer',
+        label: 'Precision Optimizer',
+        badge: 'Strict-Separation Hybrid',
+        badgeStyle: 'background:var(--tbc-bg);color:var(--tbc);',
+        title: 'Assign each method a non-overlapping scientific job',
+        why: 'Combining both shines when you never double-count: Bread Code sets biological cadence (room-temp equilibrium, 8–12h enzymatic window, protein ceiling, pH 4.1–4.2), while TSJ owns thermal-mass carryover and empirical calibration.',
+        rules: [
+          'Use TSJ straight-sided vessel + center probe + Ferment\'s 5-bake median speed factor for kinetics.',
+          'Use Bread Code\'s 8–12h inoculation solver to hit exact shaping times; recalibrate +5–10% if dropping to 5–10% starter in Fridge mode.',
+          'Optional: verify bulk cutoff with a spearhead ATC pH probe (~4.1–4.2) as an independent protease backstop.'
+        ]
+      }
+    ];
+
+    let activeProfileId = 'cold-retard';
+
+    function renderProfiles() {
+      const picker = document.getElementById('profilePicker');
+      picker.innerHTML = '';
+      PROFILES.forEach(p => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'profile-chip';
+        btn.textContent = p.label;
+        btn.setAttribute('aria-pressed', p.id === activeProfileId ? 'true' : 'false');
+        btn.addEventListener('click', () => {
+          activeProfileId = p.id;
+          renderProfiles();
+        });
+        picker.appendChild(btn);
+      });
+
+      const prof = PROFILES.find(p => p.id === activeProfileId) || PROFILES[0];
+      const badge = document.getElementById('profBadge');
+      badge.textContent = prof.badge;
+      badge.setAttribute('style', prof.badgeStyle);
+      document.getElementById('profTitle').textContent = prof.title;
+      document.getElementById('profWhy').textContent = prof.why;
+      document.getElementById('profRules').innerHTML = prof.rules.map(r => `<li>${r}</li>`).join('');
+    }
+
+    // Boot
+    renderPipeline();
+    renderInspector();
+    renderProfiles();
+    applyTheme(currentTheme);
+    updateSimulator();
+  </script>
+</body>
+</html>
