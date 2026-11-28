@@ -10,6 +10,7 @@ import { RecipeTab } from './components/RecipeTab';
 import { BakersLogTab } from './components/BakersLogTab';
 import { ReferencesTab } from './components/ReferencesTab';
 import { useBakeRuntime } from './hooks/useBakeRuntime';
+import { usePersistentState } from './lib/usePersistentState';
 import { BakeSession, ProofMode, TempUnit } from './types';
 import {
   calculateTargetVolume,
@@ -263,6 +264,7 @@ export default function App() {
   const handleStartBakeFromCalculator = (data: {
     doughTempF: number;
     waterTempF?: number;
+    useRoomTempWater?: boolean;
     flourGrams: number;
     startingVolumeMl: number;
     targetRisePercent: number;
@@ -289,6 +291,7 @@ export default function App() {
       totalFlourWeight: bread + ww,
       waterWeight: Math.round(r.waterG),
       waterTempF: data.waterTempF,
+      useRoomTempWater: data.useRoomTempWater,
       starterWeight: Math.round(r.starterG),
       starterHydration: data.starterHydrationPct,
       saltWeight: Math.round(r.saltG * 10) / 10,
@@ -392,11 +395,15 @@ export default function App() {
     setCurrentTab(mobileBakeTab());
   };
 
-  // Shared state for Calculator and DDT tabs
-  const [calculatorDoughTempF, setCalculatorDoughTempF] = useState<number>(75);
+  // Shared state for Plan and Water Temp (DDT) screens.
+  // Default Bread Code model: dough temp equals kitchen room temp (room-temp water).
+  const [roomTempF, setRoomTempF] = usePersistentState<number>('ferment_room_temp_f', 70);
+  const [customDdt, setCustomDdt] = useState<{ doughTempF: number; waterTempF: number } | null>(null);
   const [calculatorFlourGrams, setCalculatorFlourGrams] = useState<number>(500);
   const [calculatorStartingVolumeMl, setCalculatorStartingVolumeMl] = useState<number>(750);
   const [ddtAppliedNotice, setDdtAppliedNotice] = useState<string | null>(null);
+
+  const activeDoughTempF = customDdt ? customDdt.doughTempF : roomTempF;
 
   // Handler: Transfer recipe data to calculator
   const handleLoadRecipeIntoCalculator = (
@@ -441,7 +448,10 @@ export default function App() {
           <div className="space-y-6">
             <CalculatorTab
               tempUnit={tempUnit}
-              initialDoughTempF={calculatorDoughTempF}
+              roomTempF={roomTempF}
+              onChangeRoomTempF={setRoomTempF}
+              customDdt={customDdt}
+              onChangeCustomDdt={setCustomDdt}
               initialFlourGrams={calculatorFlourGrams}
               initialStartingVolumeMl={calculatorStartingVolumeMl}
               logs={logs}
@@ -450,7 +460,14 @@ export default function App() {
               noticeMessage={ddtAppliedNotice}
               onClearNotice={() => setDdtAppliedNotice(null)}
               extraResult={(doughTempF) => (
-                <WaterTempInline doughTempF={doughTempF} tempUnit={tempUnit} onOpenDetails={() => setCurrentTab('ddt')} />
+                <WaterTempInline
+                  doughTempF={doughTempF}
+                  roomTempF={roomTempF}
+                  customWaterTempF={customDdt?.waterTempF ?? null}
+                  tempUnit={tempUnit}
+                  onMatchRoomTemp={() => setCustomDdt(null)}
+                  onOpenDetails={() => setCurrentTab('ddt')}
+                />
               )}
             />
             <div className="flex items-center justify-center sm:justify-start gap-6 pt-2 text-[13px] font-semibold text-[var(--ink-secondary)]">
@@ -475,11 +492,20 @@ export default function App() {
         {currentTab === 'ddt' && (
           <DDTCalculator
             tempUnit={tempUnit}
-            defaultDDT={calculatorDoughTempF}
-            onApplyDDTToDoughTemp={(val) => {
-              setCalculatorDoughTempF(val);
-              const displayVal = tempUnit === 'F' ? `${val}°F` : `${fahrenheitToCelsius(val)}°C`;
-              setDdtAppliedNotice(`Applied ${displayVal} as dough temperature. Target rise set to ${getGuideForTemperature(val).targetRise}%.`);
+            roomTempF={roomTempF}
+            defaultDDT={activeDoughTempF}
+            onApplyDDTToDoughTemp={(val, waterTempF, airTempF) => {
+              const roundedAir = Math.round(airTempF);
+              const roundedDdt = Math.round(val);
+              const roundedWater = Math.round(waterTempF);
+              setRoomTempF(roundedAir);
+              if (roundedDdt === roundedAir && roundedWater === roundedAir) {
+                setCustomDdt(null);
+              } else {
+                setCustomDdt({ doughTempF: roundedDdt, waterTempF: roundedWater });
+              }
+              const displayVal = tempUnit === 'F' ? `${roundedDdt}°F` : `${fahrenheitToCelsius(roundedDdt)}°C`;
+              setDdtAppliedNotice(`Applied ${displayVal} as target dough temperature. Target rise set to ${getGuideForTemperature(roundedDdt).targetRise}%.`);
               setTimeout(() => setDdtAppliedNotice(null), 6000);
               setCurrentTab('plan');
             }}

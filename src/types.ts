@@ -51,6 +51,7 @@ export interface BakeSession {
   starterHydration: number;
   waterWeight: number;
   waterTempF?: number;
+  useRoomTempWater?: boolean;
   saltWeight: number;
   inclusionsWeight?: number;
   inclusionsNote?: string;

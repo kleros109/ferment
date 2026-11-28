@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   ArrowRight,
   SlidersHorizontal,
@@ -20,7 +20,8 @@ import { SegmentedControl } from './ui/segmented-control';
 
 interface DDTCalculatorProps {
   tempUnit: TempUnit;
-  onApplyDDTToDoughTemp?: (ddtInF: number) => void;
+  roomTempF?: number;
+  onApplyDDTToDoughTemp?: (ddtInF: number, waterTempF: number, airTempF: number) => void;
   className?: string;
   defaultDDT?: number;
 }
@@ -36,19 +37,26 @@ const STATUS_LABEL: Record<string, string> = {
 
 export function DDTCalculator({
   tempUnit,
+  roomTempF = 70,
   onApplyDDTToDoughTemp,
   className = '',
   defaultDDT,
 }: DDTCalculatorProps) {
-  const [ddtF, setDdtF] = useState<number>(defaultDDT || 78);
-  const [airTempF, setAirTempF] = useState<number>(72);
-  const [flourTempF, setFlourTempF] = useState<number>(70);
-  const [starterTempF, setStarterTempF] = useState<number>(72);
+  const [ddtF, setDdtF] = useState<number>(defaultDDT ?? roomTempF);
+  const [airTempF, setAirTempF] = useState<number>(roomTempF);
+  const [flourTempF, setFlourTempF] = useState<number>(roomTempF);
+  const [starterTempF, setStarterTempF] = useState<number>(roomTempF);
   const [includeStarter, setIncludeStarter] = useState<boolean>(false);
   const [customFrictionF, setCustomFrictionF] = useState<number>(0);
   const [showAdvanced, setShowAdvanced] = useState<boolean>(false);
   const [showBreakdown, setShowBreakdown] = useState<boolean>(false);
   const [showTips, setShowTips] = useState<boolean>(false);
+
+  useEffect(() => {
+    setAirTempF(roomTempF);
+    setFlourTempF(roomTempF);
+    setStarterTempF(roomTempF);
+  }, [roomTempF]);
 
   const step = tempUnit === 'F' ? 1 : 0.5;
   const roundVal = (val: number) => (tempUnit === 'F' ? Math.round(val) : Math.round(val * 2) / 2);
@@ -99,8 +107,9 @@ export function DDTCalculator({
         <h1 className="font-display text-[28px] sm:text-[34px] font-bold tracking-[-0.03em] leading-tight text-[var(--ink-primary)]">
           Water temperature calculator
         </h1>
-        <p className="text-[15px] text-[var(--ink-muted)] mt-1">
-          Find the exact water temperature to hit your desired dough temperature (hand mixing uses 0°{tempUnit} friction).
+        <p className="text-[15px] text-[var(--ink-muted)] mt-1 max-w-[65ch]">
+          Match dough temp to room temp for room-temperature water and accurate aliquot tracking. Use this calculator
+          when your kitchen is unusually cold or hot (hand mixing uses 0°{tempUnit} friction).
         </p>
       </div>
 
@@ -288,7 +297,7 @@ export function DDTCalculator({
               <Button
                 type="button"
                 size="lg"
-                onClick={() => onApplyDDTToDoughTemp(calculation.waterTempF >= 0 ? ddtF : 75)}
+                onClick={() => onApplyDDTToDoughTemp(ddtF, calculation.waterTempF, airTempF)}
                 className="w-full sm:w-auto shrink-0"
               >
                 <span>Apply {activeDDT}°{tempUnit} to Plan</span>

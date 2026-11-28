@@ -363,11 +363,19 @@ export function NowScreen({
   const calibrationDelta = getCalibrationDelta(session.crumbOutcome);
   const nextCalibratedRise = getCalibratedTargetRise(session.targetRisePercent, session.crumbOutcome);
 
+  const isRoomTempWater =
+    session.useRoomTempWater === true ||
+    (session.waterTempF !== undefined && Math.round(session.waterTempF) === Math.round(session.initialDoughTemp));
+
   const mixSheetRows: [string, string][] = [
     [session.flour1Name || 'Bread flour', `${session.flour1Weight} g`],
     ...(session.flour2Weight > 0 ? ([[session.flour2Name || 'Whole wheat', `${session.flour2Weight} g`]] as [string, string][]) : []),
     [
-      session.waterTempF ? `Water (${showTemp(session.waterTempF)})` : 'Water',
+      session.waterTempF
+        ? isRoomTempWater
+          ? `Water (room temp, ${showTemp(session.waterTempF)})`
+          : `Water (${showTemp(session.waterTempF)})`
+        : 'Water',
       `${session.waterWeight} g`,
     ],
     [`Starter (${session.starterHydration}%)`, `${session.starterWeight} g`],

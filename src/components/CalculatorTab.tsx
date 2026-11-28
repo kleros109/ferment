@@ -31,7 +31,10 @@ type PlanBy = 'time' | 'starter';
 
 interface CalculatorTabProps {
   tempUnit: TempUnit;
-  initialDoughTempF?: number;
+  roomTempF: number;
+  onChangeRoomTempF: (tempF: number) => void;
+  customDdt: { doughTempF: number; waterTempF: number } | null;
+  onChangeCustomDdt: (next: { doughTempF: number; waterTempF: number } | null) => void;
   initialFlourGrams?: number;
   initialStartingVolumeMl?: number;
   logs?: BakeSession[];
@@ -43,6 +46,7 @@ interface CalculatorTabProps {
   onStartBakeWithValues?: (data: {
     doughTempF: number;
     waterTempF?: number;
+    useRoomTempWater?: boolean;
     flourGrams: number;
     startingVolumeMl: number;
     targetRisePercent: number;
@@ -137,20 +141,12 @@ function Stat({ label, value, sub, primary }: { label: ReactNode; value: ReactNo
   );
 }
 
-function readStoredRoomTempF(): number {
-  try {
-    const raw = localStorage.getItem('ferment_room_temp_f');
-    const parsed = raw ? Number(JSON.parse(raw)) : NaN;
-    if (Number.isFinite(parsed) && parsed >= 50 && parsed <= 95) return parsed;
-  } catch {
-    // fallback
-  }
-  return 70;
-}
-
 export function CalculatorTab({
   tempUnit,
-  initialDoughTempF,
+  roomTempF,
+  onChangeRoomTempF,
+  customDdt,
+  onChangeCustomDdt,
   initialFlourGrams,
   initialStartingVolumeMl,
   logs = [],
@@ -159,7 +155,6 @@ export function CalculatorTab({
   extraResult,
   onStartBakeWithValues,
 }: CalculatorTabProps) {
-  const [doughTempF, setDoughTempF] = useState<number>(initialDoughTempF ?? 75);
   const [baseFlourG, setBaseFlourG] = usePersistentState<number>('ferment_base_flour_g', BASE_RECIPE.baseFlourG);
   const [baseWaterG, setBaseWaterG] = usePersistentState<number>('ferment_base_water_g', BASE_RECIPE.baseWaterG);
   const [saltPct, setSaltPct] = usePersistentState<number>('ferment_salt_pct', BASE_RECIPE.saltPct);
@@ -167,9 +162,6 @@ export function CalculatorTab({
     initialStartingVolumeMl ?? calculateStartingVolumeFromFlour(baseFlourG)
   );
 
-  useEffect(() => {
-    if (initialDoughTempF !== undefined) setDoughTempF(initialDoughTempF);
-  }, [initialDoughTempF]);
   useEffect(() => {
     if (initialFlourGrams !== undefined) setBaseFlourG(initialFlourGrams);
   }, [initialFlourGrams]);
@@ -191,6 +183,9 @@ export function CalculatorTab({
   );
   const [wholeWheatPct, setWholeWheatPct] = usePersistentState<number>('ferment_whole_wheat_pct', BASE_RECIPE.wholeWheatPct);
   const [showMore, setShowMore] = useState(false);
+
+  const isCustomDdt = customDdt !== null;
+  const doughTempF = isCustomDdt ? customDdt.doughTempF : roomTempF;
 
   const guide = useMemo(() => getGuideForTemperature(doughTempF), [doughTempF]);
   const calibration = useMemo(() => calibrateSpeedFactor(logs), [logs]);
@@ -243,7 +238,25 @@ export function CalculatorTab({
 
   const isF = tempUnit === 'F';
   const displayTemp = isF ? doughTempF : fahrenheitToCelsius(doughTempF);
-  const setTempFromDisplay = (v: number) => setDoughTempF(isF ? v : celsiusToFahrenheit(v));
+  const setTempFromDisplay = (v: number) => {
+    const nextF = isF ? v : celsiusToFahrenheit(v);
+    if (isCustomDdt) {
+      if (Math.round(nextF) === Math.round(roomTempF)) {
+        onChangeCustomDdt(null);
+      } else {
+        const waterCalc = calculateDDTWaterTemp({
+          desiredDoughTemp: nextF,
+          airTemp: roomTempF,
+          flourTemp: roomTempF,
+          frictionFactor: 0,
+          unit: 'F',
+        });
+        onChangeCustomDdt({ doughTempF: nextF, waterTempF: Math.round(waterCalc.waterTempF) });
+      }
+    } else {
+      onChangeRoomTempF(nextF);
+    }
+  };
   const handleBaseFlour = (v: number) => {
     setBaseFlourG(v);
     setStartingVolumeMl(calculateStartingVolumeFromFlour(v));
@@ -256,6 +269,17 @@ export function CalculatorTab({
         ? `Too warm for ${planHours}h: even ${suggestion.minStarterPct}% starter is done in ${formatHours(suggestion.longestHours)}. Cool the dough or plan less time.`
         : null;
 
+  // Bread Code guardrails: 8-12h enzymatic sweet spot & warm-kitchen cold-retard warning
+  const fastBulkNote =
+    planBy === 'starter' && estimate.hours < 7
+      ? `Fast bulk (~${formatHours(estimate.hours)}). Lowering starter % stretches bulk into the 8-12h flavor and enzyme window.`
+      : null;
+
+  const hotKitchenNote =
+    doughTempF >= 80 && proofMode === 'fridge'
+      ? `Warm dough (${displayTemp}°${tempUnit}): cooling in the fridge risks overproofing. Lower starter %, cut bulk early, or proof on the counter.`
+      : null;
+
   const recipeRows: [string, number][] = [
     ['Bread flour', recipe.breadFlourG],
     ['Whole wheat', recipe.wholeWheatG],
@@ -266,17 +290,10 @@ export function CalculatorTab({
 
   const handleStartBake = () => {
     if (!onStartBakeWithValues) return;
-    const roomF = readStoredRoomTempF();
-    const waterCalc = calculateDDTWaterTemp({
-      desiredDoughTemp: doughTempF,
-      airTemp: roomF,
-      flourTemp: roomF,
-      frictionFactor: 0,
-      unit: 'F',
-    });
     onStartBakeWithValues({
       doughTempF,
-      waterTempF: Math.round(waterCalc.waterTempF),
+      waterTempF: isCustomDdt ? customDdt.waterTempF : Math.round(roomTempF),
+      useRoomTempWater: !isCustomDdt,
       flourGrams: Math.round(recipe.addedFlourG),
       startingVolumeMl,
       targetRisePercent: targetRise,
@@ -318,7 +335,14 @@ export function CalculatorTab({
         <Card className="lg:col-span-6 lg:col-start-1 lg:row-start-1">
           <CardContent className="p-5 sm:p-6 divide-y divide-[var(--border-hairline)]">
             <div className="pb-4">
-              <Row label="Dough temp" tip="Measure the center of the dough with a probe after the last fold.">
+              <Row
+                label={isCustomDdt ? 'Target dough temp' : 'Room & dough temp'}
+                tip={
+                  isCustomDdt
+                    ? 'Overridden from the water calculator. Tap Match room temp in the Answer card to return to room-temperature water.'
+                    : 'Set your kitchen temperature. Using room-temperature water keeps your dough, starter, and aliquot jar in sync (The Bread Code method).'
+                }
+              >
                 <Stepper
                   value={displayTemp}
                   display={`${displayTemp}°${tempUnit}`}
@@ -326,7 +350,7 @@ export function CalculatorTab({
                   step={isF ? 1 : 0.5}
                   min={isF ? 60 : 15.5}
                   max={isF ? 85 : 29.5}
-                  label="dough temperature"
+                  label={isCustomDdt ? 'target dough temperature' : 'room and dough temperature'}
                 />
               </Row>
               <Slider
@@ -335,7 +359,7 @@ export function CalculatorTab({
                 step={isF ? 1 : 0.5}
                 value={displayTemp}
                 onValueChange={setTempFromDisplay}
-                aria-label="Dough temperature"
+                aria-label={isCustomDdt ? 'Target dough temperature' : 'Room and dough temperature'}
                 className="mt-1"
               />
             </div>
@@ -351,7 +375,10 @@ export function CalculatorTab({
                 onChange={setPlanBy}
               />
               {planBy === 'time' ? (
-                <Row label="Bulk time" tip="The hours you have for bulk. The app works out the starter % that fits.">
+                <Row
+                  label="Bulk time"
+                  tip="Aim for 8-12 hours so enzymes have time to develop flavor and extensibility. Ferment solves the starter % that fits your kitchen temp."
+                >
                   <Stepper
                     value={planHours}
                     display={`${planHours}h`}
@@ -471,10 +498,24 @@ export function CalculatorTab({
                 </div>
               )}
 
-              {offTable && (
-                <p className="text-[13px] font-semibold text-[var(--ink-primary)] bg-[var(--surface-subtle)] rounded-xl p-3">
-                  {offTable}
-                </p>
+              {(offTable || fastBulkNote || hotKitchenNote) && (
+                <div className="space-y-2">
+                  {offTable && (
+                    <p className="text-[13px] font-semibold text-[var(--ink-primary)] bg-[var(--surface-subtle)] rounded-xl p-3">
+                      {offTable}
+                    </p>
+                  )}
+                  {fastBulkNote && (
+                    <p className="text-[13px] text-[var(--ink-secondary)] bg-[var(--surface-subtle)] rounded-xl p-3">
+                      {fastBulkNote}
+                    </p>
+                  )}
+                  {hotKitchenNote && (
+                    <p className="text-[13px] font-semibold text-[var(--ink-primary)] bg-[var(--surface-subtle)] rounded-xl p-3">
+                      {hotKitchenNote}
+                    </p>
+                  )}
+                </div>
               )}
 
               {extraResult && (

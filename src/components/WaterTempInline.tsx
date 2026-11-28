@@ -1,61 +1,94 @@
 import { TempUnit } from '../types';
-import { calculateDDTWaterTemp, fahrenheitToCelsius } from '../utils/fermentCalculations';
-import { usePersistentState } from '../lib/usePersistentState';
-import { Stepper } from './CalculatorTab';
+import { fahrenheitToCelsius } from '../utils/fermentCalculations';
 import { InfoTip } from './ui/info-tip';
 
-/** Water temp for the planned dough temp, inline on Plan. Hand mix, flour at room temp. */
+/**
+ * Water temperature summary inside the Plan answer card.
+ *
+ * Default (Bread Code model): dough temp equals kitchen room temp, so water is
+ * simply room temperature. Only when the baker explicitly overrides dough temp
+ * via the DDT calculator do we show a custom heated/chilled water target and a
+ * one-tap reset back to room temperature.
+ */
 export function WaterTempInline({
   doughTempF,
+  roomTempF,
+  customWaterTempF,
   tempUnit,
+  onMatchRoomTemp,
   onOpenDetails,
 }: {
   doughTempF: number;
+  roomTempF: number;
+  customWaterTempF: number | null;
   tempUnit: TempUnit;
+  onMatchRoomTemp?: () => void;
   onOpenDetails?: () => void;
 }) {
-  const [roomF, setRoomF] = usePersistentState<number>('ferment_room_temp_f', 70);
-  const r = calculateDDTWaterTemp({ desiredDoughTemp: doughTempF, airTemp: roomF, flourTemp: roomF, frictionFactor: 0, unit: 'F' });
   const fmt = (f: number) => (tempUnit === 'F' ? `${Math.round(f)}°F` : `${fahrenheitToCelsius(f)}°C`);
+  const isCustom = customWaterTempF !== null;
+
+  if (!isCustom) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+        <div className="text-[var(--ink-secondary)] tabular-nums">
+          Water: <strong className="text-[var(--ink-primary)] font-semibold">room temp ({fmt(roomTempF)})</strong>{' '}
+          <InfoTip label="About room-temp water">
+            Using room-temperature water keeps your dough aligned with your kitchen and starter microbiome, and keeps
+            aliquot jars thermally synced. Open the water calculator if your kitchen is unusually cold or hot.
+          </InfoTip>
+        </div>
+        {onOpenDetails && (
+          <button
+            type="button"
+            onClick={onOpenDetails}
+            className="font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors duration-150 cursor-pointer"
+          >
+            Target a different dough temp ›
+          </button>
+        )}
+      </div>
+    );
+  }
+
   const warn =
-    r.waterTempF <= 34
+    customWaterTempF <= 34
       ? 'Use ice water.'
-      : r.waterTempF > 105
+      : customWaterTempF > 105
         ? 'Too hot for the starter. Warm the room or flour instead.'
         : null;
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <div className="text-[13px] font-medium text-[var(--ink-muted)] flex items-center gap-1">
-            Water temp
-            <InfoTip label="About water temp">
-              Water = 3 × dough temp - room - flour, with flour at room temp and hand mixing. For a mixer, starter, or
-              different flour temps, open the full water calculator.
-            </InfoTip>
-          </div>
-          <div className="font-display text-[20px] font-bold tabular-nums text-[var(--ink-primary)] leading-tight mt-0.5">
-            {fmt(r.waterTempF)}
-          </div>
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="text-[13px] text-[var(--ink-secondary)] tabular-nums">
+          Water: <strong className="text-[var(--ink-primary)] font-semibold">{fmt(customWaterTempF)}</strong>{' '}
+          <span>
+            (for {fmt(doughTempF)} dough in a {fmt(roomTempF)} room)
+          </span>
         </div>
-        <div className="text-right space-y-1">
-          <div className="text-[13px] text-[var(--ink-muted)]">Room temp</div>
-          <Stepper value={roomF} display={fmt(roomF)} onChange={setRoomF} step={1} min={50} max={95} label="room temp" />
+        <div className="flex items-center gap-3 text-[13px]">
+          {onMatchRoomTemp && (
+            <button
+              type="button"
+              onClick={onMatchRoomTemp}
+              className="font-semibold text-[var(--ink-primary)] underline-offset-4 hover:underline cursor-pointer"
+            >
+              Match room temp
+            </button>
+          )}
+          {onOpenDetails && (
+            <button
+              type="button"
+              onClick={onOpenDetails}
+              className="font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors duration-150 cursor-pointer"
+            >
+              Edit ›
+            </button>
+          )}
         </div>
       </div>
-
       {warn && <p className="text-[13px] font-semibold text-[var(--ink-primary)]">{warn}</p>}
-
-      {onOpenDetails && (
-        <button
-          type="button"
-          onClick={onOpenDetails}
-          className="text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors duration-150 cursor-pointer"
-        >
-          Adjust mixer, starter, or flour temp ›
-        </button>
-      )}
     </div>
   );
 }
