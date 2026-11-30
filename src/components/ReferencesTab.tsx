@@ -46,7 +46,7 @@ export function ReferencesTab() {
                       <img
                         src={`https://img.youtube.com/vi/${ref.youtubeId}/hqdefault.jpg`}
                         alt={ref.title}
-                        className="w-full h-full object-cover grayscale contrast-105 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
+                        className="w-full h-full object-cover transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
                       />
                       <div className="absolute inset-0 bg-black/30 flex items-center justify-center transition-colors duration-150 group-hover:bg-black/20">
                         <Button
@@ -169,6 +169,26 @@ export function ReferencesTab() {
               <a href="https://www.the-sourdough-framework.com/" target="_blank" rel="noopener noreferrer">
                 <Button type="button" variant="outline" size="sm" className="gap-1.5">
                   Read book
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Button>
+              </a>
+            </div>
+          </Card>
+
+          <Card className="p-5 sm:p-6 flex flex-col justify-between space-y-5">
+            <div className="space-y-2">
+              <h3 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                The Bread Code
+              </h3>
+              <p className="text-[15px] text-[var(--ink-secondary)] leading-relaxed max-w-[60ch]">
+                Hendrik Kleinwächter's home for The Sourdough Framework and the Fermentation Table behind this app's bulk fermentation guidance, at the-bread-code.io.
+              </p>
+            </div>
+            <div className="pt-4 border-t border-[var(--border-hairline)] flex items-center justify-between gap-3">
+              <span className="text-[13px] text-[var(--ink-muted)]">Fermentation Table source</span>
+              <a href="https://the-bread-code.io" target="_blank" rel="noopener noreferrer">
+                <Button type="button" variant="outline" size="sm" className="gap-1.5">
+                  Visit site
                   <ExternalLink className="w-3.5 h-3.5" />
                 </Button>
               </a>
