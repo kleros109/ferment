@@ -170,6 +170,15 @@ export function NowScreen({
     });
   };
 
+  /** Kitchen air temp recorded with the finish values at bulk cutoff; defaults to dough temp until set. */
+  const setFinalAirTemp = (next: Measurement) => {
+    setSession((prev) => {
+      const current = prev.finalAirTempF ?? prev.endingDoughTemp;
+      const clamped = Math.min(110, Math.max(35, Math.round(typeof next === 'function' ? next(current) : next)));
+      return { ...prev, finalAirTempF: clamped };
+    });
+  };
+
   const setRetardHours = (next: Measurement) => {
     setSession((prev) => {
       const current = prev.coldRetardHours || 14;
@@ -260,6 +269,8 @@ export function NowScreen({
     setSession((prev) => ({
       ...prev,
       saltAddedTime: nowTime,
+      // Like a fold round, the salt event carries the dough temp probed at the time.
+      saltDoughTempF: prev.endingDoughTemp,
     }));
     runtime.startTimer(30, 'Next stretch & fold');
     runtime.nextStep();
@@ -773,6 +784,39 @@ export function NowScreen({
                   variant="outline"
                   onClick={() => applyDoughTemp((current) => current + 1)}
                   aria-label="Increase current dough temperature"
+                >
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+
+            {/* Kitchen air temp: saved with the finish values when bulk is cut off */}
+            <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--border-hairline)]">
+              <div>
+                <div className="text-[15px] font-semibold text-[var(--ink-primary)]">Kitchen air temp</div>
+                <div className="text-[13px] text-[var(--ink-muted)]">
+                  Recorded at cutoff for the log
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  onClick={() => setFinalAirTemp((current) => current - 1)}
+                  aria-label="Decrease kitchen air temperature"
+                >
+                  <Minus className="w-4 h-4" />
+                </Button>
+                <span className="font-semibold tabular-nums text-[20px] min-w-[3.75rem] text-center text-[var(--ink-primary)]">
+                  {showTemp(session.finalAirTempF ?? session.endingDoughTemp)}
+                </span>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  onClick={() => setFinalAirTemp((current) => current + 1)}
+                  aria-label="Increase kitchen air temperature"
                 >
                   <Plus className="w-4 h-4" />
                 </Button>

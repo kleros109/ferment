@@ -66,6 +66,8 @@ export interface BakeSession {
   targetRisePercent: number;
   targetVolumeMl: number;
   actualEndingVolumeMl?: number;
+  /** Kitchen air temp (°F) recorded when bulk was cut off. */
+  finalAirTempF?: number;
   isDomed?: boolean;
   domeLowPointMl?: number;
   domeHighPointMl?: number;
@@ -74,6 +76,8 @@ export interface BakeSession {
   // Timing
   mixTime: string;
   saltAddedTime?: string;
+  /** Dough temp (°F) probed when the salt went in; folds carry one, salt now does too. */
+  saltDoughTempF?: number;
   handlingRounds: BulkFoldRound[];
   bulkEndTime?: string;
   totalFermentDuration?: string;

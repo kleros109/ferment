@@ -1,5 +1,6 @@
 import { DOUGH_TEMP_GUIDE } from '../data/sourdoughData';
 import { BakeSession, CrumbOutcome, TempGuideEntry } from '../types';
+import { parseClockTimeMinutes } from './time';
 
 export const CALIBRATION_MIN_RISE = 20;
 export const CALIBRATION_MAX_RISE = 130;
@@ -225,6 +226,31 @@ export function calculateTrueHydration(
     totalFlour: Math.round(totalFlour),
     totalWater: Math.round(totalWater),
   };
+}
+
+/**
+ * Actual percent rise achieved at bulk cutoff, from starting and ending
+ * volumes. Null when either volume is missing (older logs predate the field).
+ */
+export function getActualRisePercent(session: BakeSession): number | null {
+  if (!session.actualEndingVolumeMl || !session.startingVolumeMl || session.startingVolumeMl <= 0) {
+    return null;
+  }
+  return Math.round(((session.actualEndingVolumeMl - session.startingVolumeMl) / session.startingVolumeMl) * 100);
+}
+
+/**
+ * Total bulk fermentation time in minutes, from mix time to bulk cutoff.
+ * Both are wall-clock strings; a cutoff after midnight rolls forward a day.
+ * Null when either time is missing or unparseable.
+ */
+export function getTotalBulkMinutes(session: BakeSession): number | null {
+  if (!session.mixTime || !session.bulkEndTime) return null;
+  const start = parseClockTimeMinutes(session.mixTime);
+  const end = parseClockTimeMinutes(session.bulkEndTime);
+  if (start === null || end === null) return null;
+  const diff = end - start;
+  return diff >= 0 ? diff : diff + 1440;
 }
 
 /**
