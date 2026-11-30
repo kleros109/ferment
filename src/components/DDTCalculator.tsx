@@ -5,8 +5,8 @@ import {
   Minus,
   Plus,
   ChevronDown,
-  ChevronUp,
 } from 'lucide-react';
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { TempUnit } from '../types';
 import {
   calculateDDTWaterTemp,
@@ -160,7 +160,11 @@ export function DDTCalculator({
           </div>
 
           {/* 4th factor & mixer friction */}
-          <div className="pt-5 border-t border-[var(--border-hairline)] space-y-4">
+          <Collapsible
+            open={showAdvanced}
+            onOpenChange={setShowAdvanced}
+            className="pt-5 border-t border-[var(--border-hairline)] space-y-4"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <label className="flex items-center gap-2.5 cursor-pointer text-[15px] font-medium text-[var(--ink-primary)]">
                 <input
@@ -172,14 +176,10 @@ export function DDTCalculator({
                 <span>Include starter temperature (4-factor formula)</span>
               </label>
 
-              <button
-                type="button"
-                onClick={() => setShowAdvanced(!showAdvanced)}
-                className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors duration-150 cursor-pointer"
-              >
+              <CollapsibleTrigger className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors duration-150 cursor-pointer">
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 <span>{showAdvanced ? 'Hide mixer friction' : 'Stand mixer friction'}</span>
-              </button>
+              </CollapsibleTrigger>
             </div>
 
             {includeStarter && (
@@ -234,7 +234,7 @@ export function DDTCalculator({
               </div>
             )}
 
-            {showAdvanced && (
+            <CollapsiblePanel>
               <div className="p-4 rounded-xl bg-[var(--surface-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="text-[15px] font-semibold text-[var(--ink-primary)]">Mixing friction factor</div>
@@ -269,8 +269,8 @@ export function DDTCalculator({
                   )}
                 </div>
               </div>
-            )}
-          </div>
+            </CollapsiblePanel>
+          </Collapsible>
         </CardContent>
       </Card>
 
@@ -310,19 +310,19 @@ export function DDTCalculator({
             {calculation.statusMessage}
           </p>
 
-          <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2">
-            <button
-              type="button"
-              onClick={() => setShowBreakdown(!showBreakdown)}
-              className="flex items-center justify-between w-full text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] py-1 cursor-pointer transition-colors duration-150"
-            >
+          <Collapsible
+            open={showBreakdown}
+            onOpenChange={setShowBreakdown}
+            className="pt-3 border-t border-[var(--border-hairline)] space-y-2"
+          >
+            <CollapsibleTrigger className="flex items-center justify-between w-full text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] py-1 cursor-pointer transition-colors duration-150">
               <span>Formula breakdown ({calculation.factorsCount}-factor)</span>
               <span className="inline-flex items-center gap-1">
                 {showBreakdown ? 'Hide' : 'Show'}
-                {showBreakdown ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                <ChevronDown className="collapsible-chevron w-4 h-4" />
               </span>
-            </button>
-            {showBreakdown && (
+            </CollapsibleTrigger>
+            <CollapsiblePanel>
               <div className="p-3.5 rounded-xl bg-[var(--surface-subtle)] text-[13px] tabular-nums leading-relaxed text-[var(--ink-secondary)]">
                 <div>
                   Water = ({calculation.factorsCount} × {activeDDT}°) - ({activeAir}° air + {activeFlour}° flour
@@ -333,23 +333,19 @@ export function DDTCalculator({
                   = {calculation.totalTempSum}° - {calculation.subtotalKnown}° = {calculation.waterTemp}°{tempUnit}
                 </div>
               </div>
-            )}
-          </div>
+            </CollapsiblePanel>
+          </Collapsible>
         </CardContent>
       </Card>
 
       {/* Collapsible tips */}
       <Card>
-        <button
-          type="button"
-          onClick={() => setShowTips(!showTips)}
-          aria-expanded={showTips}
-          className="flex items-center justify-between w-full px-5 py-4 text-[15px] font-semibold text-[var(--ink-primary)] cursor-pointer"
-        >
+        <Collapsible open={showTips} onOpenChange={setShowTips}>
+        <CollapsibleTrigger className="flex items-center justify-between w-full px-5 py-4 text-[15px] font-semibold text-[var(--ink-primary)] cursor-pointer">
           <span>Tips for blending tap water and protecting starter</span>
-          {showTips ? <ChevronUp className="w-4 h-4 text-[var(--ink-muted)]" /> : <ChevronDown className="w-4 h-4 text-[var(--ink-muted)]" />}
-        </button>
-        {showTips && (
+          <ChevronDown className="collapsible-chevron w-4 h-4 text-[var(--ink-muted)]" />
+        </CollapsibleTrigger>
+        <CollapsiblePanel>
           <CardContent className="px-5 pb-5 pt-0 grid grid-cols-1 sm:grid-cols-2 gap-5 border-t border-[var(--border-hairline)]">
             <div className="pt-4 space-y-1">
               <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">Blending tap water</h3>
@@ -364,7 +360,8 @@ export function DDTCalculator({
               </p>
             </div>
           </CardContent>
-        )}
+        </CollapsiblePanel>
+        </Collapsible>
       </Card>
     </div>
   );

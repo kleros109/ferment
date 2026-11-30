@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, type ReactNode } from 'react';
-import { Minus, Plus, Play, CheckCircle2, X, ChevronDown, ChevronUp } from 'lucide-react';
+import { Minus, Plus, Play, CheckCircle2, X, ChevronDown } from 'lucide-react';
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { BakeSession, ProofMode, TempUnit } from '../types';
 import {
   fahrenheitToCelsius,
@@ -578,16 +579,12 @@ export function CalculatorTab({
 
         {/* Fine-tuning: below recipe on mobile, tucked under inputs in left column on desktop */}
         <Card className="lg:col-span-6 lg:col-start-1 lg:row-start-2">
-          <button
-            type="button"
-            onClick={() => setShowMore(!showMore)}
-            aria-expanded={showMore}
-            className="w-full px-5 py-4 flex items-center justify-between text-[15px] font-semibold text-[var(--ink-primary)] cursor-pointer touch-manipulation"
-          >
+          <Collapsible open={showMore} onOpenChange={setShowMore}>
+          <CollapsibleTrigger className="w-full px-5 py-4 flex items-center justify-between text-[15px] font-semibold text-[var(--ink-primary)] cursor-pointer touch-manipulation">
             <span>Fine-tune base recipe</span>
-            {showMore ? <ChevronUp className="w-4 h-4 text-[var(--ink-muted)]" /> : <ChevronDown className="w-4 h-4 text-[var(--ink-muted)]" />}
-          </button>
-          {showMore && (
+            <ChevronDown className="collapsible-chevron w-4 h-4 text-[var(--ink-muted)]" />
+          </CollapsibleTrigger>
+          <CollapsiblePanel>
             <CardContent className="px-5 pb-5 pt-0 divide-y divide-[var(--border-hairline)]">
               <div className="pb-3 text-[13px] text-[var(--ink-muted)]">Your house baseline at 20% starter</div>
               <Row label="Flour" tip="Bread flour plus whole wheat in the base recipe.">
@@ -651,7 +648,8 @@ export function CalculatorTab({
                 />
               </div>
             </CardContent>
-          )}
+          </CollapsiblePanel>
+          </Collapsible>
         </Card>
       </div>
     </div>
