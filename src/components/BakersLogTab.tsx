@@ -11,10 +11,14 @@ import {
   Check,
   AlertCircle,
 } from 'lucide-react';
-import { BakeSession, TempUnit } from '../types';
+import { BakeSession, CrumbOutcome, TempUnit } from '../types';
 import {
   fahrenheitToCelsius,
+  formatMinutes,
+  getActualRisePercent,
   getCalibratedTargetRise,
+  getCalibrationDelta,
+  getTotalBulkMinutes,
   isUserCalibratableFridgeBake,
 } from '../utils/fermentCalculations';
 import { calibrateSpeedFactor } from '../utils/bulkTimeEstimator';
@@ -26,6 +30,7 @@ import { InfoTip } from './ui/info-tip';
 interface BakersLogTabProps {
   logs: BakeSession[];
   onSelectSessionToEdit: (session: BakeSession) => void;
+  onUpdateSession: (session: BakeSession) => void;
   onDeleteSession: (id: string) => void;
   onCalibrateNewBake: (previousSession: BakeSession) => void;
   tempUnit: TempUnit;
@@ -41,8 +46,18 @@ const OUTCOME_LABEL: Record<string, string> = {
   severely_overproofed: 'Significantly overproofed',
 };
 
+/** The TSJ 5-stage crumb grade, same scale the tracker flow captures. */
+const CRUMB_GRADE_OPTIONS: { value: CrumbOutcome; label: string }[] = [
+  { value: 'severely_underproofed', label: 'Very under' },
+  { value: 'underproofed', label: 'Slightly under' },
+  { value: 'perfect', label: 'On target' },
+  { value: 'overproofed', label: 'Slightly over' },
+  { value: 'severely_overproofed', label: 'Very over' },
+];
+
 export function BakersLogTab({
   logs,
+  onUpdateSession,
   onDeleteSession,
   onCalibrateNewBake,
   tempUnit,
@@ -98,7 +113,19 @@ export function BakersLogTab({
     setExpandedId(expandedId === id ? null : id);
   };
 
+  /** Grade (or un-grade) a logged bake in place; feeds the same calibration loop as the tracker flow. */
+  const handleGrade = (session: BakeSession, outcome: CrumbOutcome | undefined) => {
+    onUpdateSession({
+      ...session,
+      crumbOutcome: outcome,
+      calibrationAdjustmentPercent: outcome ? getCalibrationDelta(outcome) : undefined,
+      ...(outcome ? { status: 'completed' as const } : {}),
+    });
+  };
+
   const handleCopyMarkdown = (session: BakeSession) => {
+    const actualRise = getActualRisePercent(session);
+    const totalBulkMinutes = getTotalBulkMinutes(session);
     const proofLine =
       session.proofMode === 'counter'
         ? `Counter Final Proof: ${session.counterProofHours ?? 2.5} hours at room temp`
@@ -119,9 +146,12 @@ Starting Volume: ${session.startingVolumeMl} mL
 Target % Rise: +${session.targetRisePercent}%
 Target Volume: ${session.targetVolumeMl} mL
 Actual Ending Volume: ${session.actualEndingVolumeMl || 'N/A'} mL
+Actual % Rise: ${actualRise !== null ? `+${actualRise}%` : 'N/A'} (target +${session.targetRisePercent}%)
+Total Bulk: ${totalBulkMinutes !== null ? formatMinutes(totalBulkMinutes) : session.totalFermentDuration || 'N/A'}
+Final Air Temp: ${session.finalAirTempF !== undefined ? `${session.finalAirTempF}°F` : 'N/A'}
 
 HANDLING:
-${session.handlingRounds.map((r) => `- Round ${r.roundNumber} (${r.time}): ${r.type} at ${r.doughTemp || session.endingDoughTemp}°F`).join('\n')}
+${session.saltAddedTime ? `- Salt at ${session.saltAddedTime}${session.saltDoughTempF !== undefined ? ` (dough ${session.saltDoughTempF}°F)` : ''}\n` : ''}${session.handlingRounds.map((r) => `- Round ${r.roundNumber} (${r.time}): ${r.type} at ${r.doughTemp || session.endingDoughTemp}°F`).join('\n')}
 
 PROOF & BAKE:
 ${proofLine}
@@ -207,6 +237,12 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
           logs.map((session) => {
             const isExpanded = expandedId === session.id;
             const outcomeLabel = session.crumbOutcome ? OUTCOME_LABEL[session.crumbOutcome] ?? session.crumbOutcome : null;
+            const actualRise = getActualRisePercent(session);
+            const totalBulkMinutes = getTotalBulkMinutes(session);
+            const gradeDelta = session.crumbOutcome ? getCalibrationDelta(session.crumbOutcome) : 0;
+            const nextRise = session.crumbOutcome
+              ? getCalibratedTargetRise(session.targetRisePercent, session.crumbOutcome)
+              : null;
 
             return (
               <Card key={session.id} className="overflow-hidden">
@@ -307,7 +343,13 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
                         </div>
                         <div className="text-[13px] text-[var(--ink-muted)]">
                           Mixed at {session.mixTime}
-                          {session.saltAddedTime ? ` · Salt at ${session.saltAddedTime}` : ''}
+                          {session.saltAddedTime
+                            ? ` · Salt at ${session.saltAddedTime}${
+                                session.saltDoughTempF !== undefined
+                                  ? ` (${tempUnit === 'F' ? `${session.saltDoughTempF}°F` : `${fahrenheitToCelsius(session.saltDoughTempF)}°C`})`
+                                  : ''
+                              }`
+                            : ''}
                         </div>
                       </div>
 
@@ -340,6 +382,51 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
                       </div>
                     </div>
 
+                    {/* Bulk outcome: what the bake actually did, judged against the plan */}
+                    {actualRise !== null && (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-5 border-t border-[var(--border-hairline)] tabular-nums">
+                        <div>
+                          <div className="text-[13px] text-[var(--ink-muted)]">Actual rise</div>
+                          <div className="text-[20px] font-display font-bold text-[var(--ink-primary)] mt-0.5">
+                            +{actualRise}%
+                          </div>
+                          <div className="text-[13px] text-[var(--ink-muted)]">
+                            Target +{session.targetRisePercent}% · ended at {session.actualEndingVolumeMl} mL
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="text-[13px] text-[var(--ink-muted)]">Total bulk</div>
+                          <div className="text-[20px] font-display font-bold text-[var(--ink-primary)] mt-0.5">
+                            {totalBulkMinutes !== null
+                              ? formatMinutes(totalBulkMinutes)
+                              : session.totalFermentDuration ?? 'Not recorded'}
+                          </div>
+                          <div className="text-[13px] text-[var(--ink-muted)]">
+                            Mixed {session.mixTime}
+                            {session.bulkEndTime ? ` · cut off ${session.bulkEndTime}` : ''}
+                          </div>
+                        </div>
+
+                        {session.finalAirTempF !== undefined && (
+                          <div>
+                            <div className="text-[13px] text-[var(--ink-muted)]">Air temp at cutoff</div>
+                            <div className="text-[20px] font-display font-bold text-[var(--ink-primary)] mt-0.5">
+                              {tempUnit === 'F'
+                                ? `${session.finalAirTempF}°F`
+                                : `${fahrenheitToCelsius(session.finalAirTempF)}°C`}
+                            </div>
+                            <div className="text-[13px] text-[var(--ink-muted)]">
+                              Dough ended at{' '}
+                              {tempUnit === 'F'
+                                ? `${session.endingDoughTemp}°F`
+                                : `${fahrenheitToCelsius(session.endingDoughTemp)}°C`}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {/* Handling rounds */}
                     {session.handlingRounds.length > 0 && (
                       <div className="pt-5 border-t border-[var(--border-hairline)] space-y-2.5">
@@ -364,9 +451,53 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
                       </div>
                     )}
 
-                    {/* Notes */}
-                    <div className="pt-5 border-t border-[var(--border-hairline)] space-y-1.5">
-                      <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">Crumb assessment and notes</h3>
+                    {/* Crumb grade: settable here so a bake that never ran through the tracker still feeds calibration */}
+                    <div className="pt-5 border-t border-[var(--border-hairline)] space-y-3">
+                      <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">Crumb grade and notes</h3>
+                      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Crumb grade">
+                        {CRUMB_GRADE_OPTIONS.map((option) => {
+                          const selected = session.crumbOutcome === option.value;
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              onClick={() => handleGrade(session, selected ? undefined : option.value)}
+                              className={`h-9 px-3 rounded-lg text-[13px] font-semibold touch-manipulation cursor-pointer transition-colors duration-150 border ${
+                                selected
+                                  ? 'bg-amber-600 text-white dark:text-stone-950 border-transparent'
+                                  : 'bg-[var(--surface-card)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:text-[var(--ink-primary)]'
+                              }`}
+                            >
+                              {option.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {session.crumbOutcome && nextRise !== null ? (
+                        session.proofMode === 'counter' ? (
+                          <p className="text-[13px] text-[var(--ink-muted)] max-w-[65ch]">
+                            Graded for the record. Rise calibration applies to fridge-proof bakes, so no target
+                            adjustment is derived from a counter-proof grade.
+                          </p>
+                        ) : (
+                          <p className="text-[15px] text-[var(--ink-secondary)] tabular-nums">
+                            Next bake at{' '}
+                            {tempUnit === 'F'
+                              ? `${Math.round(session.endingDoughTemp)}°F`
+                              : `${fahrenheitToCelsius(session.endingDoughTemp)}°C`}
+                            : aim <strong className="text-[var(--ink-primary)]">+{nextRise}%</strong> (
+                            {gradeDelta > 0 ? `+${gradeDelta}` : gradeDelta} points from this bake's +
+                            {session.targetRisePercent}%). Plan applies this automatically.
+                          </p>
+                        )
+                      ) : (
+                        <p className="text-[13px] text-[var(--ink-muted)] max-w-[65ch]">
+                          Not graded yet. Grade the sliced crumb and this bake starts feeding calibration, even if
+                          it was logged without the tracker.
+                        </p>
+                      )}
                       <p className="text-[15px] text-[var(--ink-secondary)] leading-relaxed max-w-[65ch]">
                         {session.crumbNotes || 'No notes recorded for this bake.'}
                       </p>

@@ -31,7 +31,7 @@ export function formatElapsed(ms: number): string {
  * Minutes since midnight for a mix time, in 24-hour "HH:MM" or 12-hour
  * "h:mm AM/PM" form, or null for input that is not a clock time.
  */
-function parseClockTimeMinutes(clockTime: string): number | null {
+export function parseClockTimeMinutes(clockTime: string): number | null {
   const match = /^(\d{1,2}):(\d{2})(?:\s*([AP])\.?\s*M\.?)?$/i.exec(
     typeof clockTime === 'string' ? clockTime.trim() : '',
   );

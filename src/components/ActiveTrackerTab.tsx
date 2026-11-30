@@ -60,6 +60,7 @@ export function ActiveTrackerTab({
 
   const [roundType, setRoundType] = useState<'Stretch and Fold' | 'Coil Fold'>('Stretch and Fold');
   const [roundTempF, setRoundTempF] = useState<number>(session.endingDoughTemp || 75);
+  const [saltTempF, setSaltTempF] = useState<number>(session.saltDoughTempF ?? session.endingDoughTemp ?? 75);
   const [roundNote, setRoundNote] = useState<string>('');
   const [quickPreset, setQuickPreset] = useState<TimerQuickPreset>('fold');
   const [confirmClear, setConfirmClear] = useState<boolean>(false);
@@ -304,7 +305,7 @@ export function ActiveTrackerTab({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-[var(--border-hairline)]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-[var(--border-hairline)]">
                   <div>
                     <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
                       Mix started time
@@ -324,6 +325,23 @@ export function ActiveTrackerTab({
                       type="time"
                       value={session.saltAddedTime || ''}
                       onChange={(e) => setSession((prev) => ({ ...prev, saltAddedTime: e.target.value || undefined }))}
+                      className="tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
+                      Dough temp at salt (°{tempUnit})
+                    </label>
+                    <Input
+                      type="number"
+                      step={tempUnit === 'F' ? 1 : 0.5}
+                      value={tempUnit === 'F' ? saltTempF : fahrenheitToCelsius(saltTempF)}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value) || 0;
+                        const tempF = tempUnit === 'F' ? val : Math.round(val * 1.8 + 32);
+                        setSaltTempF(tempF);
+                        setSession((prev) => ({ ...prev, saltDoughTempF: tempF }));
+                      }}
                       className="tabular-nums"
                     />
                   </div>
@@ -584,7 +602,7 @@ export function ActiveTrackerTab({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--border-hairline)]">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-[var(--border-hairline)]">
                   <div>
                     <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
                       Low point at wall (mL)
@@ -629,6 +647,35 @@ export function ActiveTrackerTab({
                             actualEndingVolumeMl: calculateDomeVolume(nextLo, val),
                           };
                         });
+                      }}
+                      className="tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[13px] font-semibold text-[var(--ink-primary)] block mb-1.5">
+                      Kitchen air temp at cutoff (°{tempUnit})
+                    </label>
+                    <Input
+                      type="number"
+                      step={tempUnit === 'F' ? 1 : 0.5}
+                      placeholder="Optional"
+                      value={
+                        session.finalAirTempF === undefined
+                          ? ''
+                          : tempUnit === 'F'
+                            ? session.finalAirTempF
+                            : fahrenheitToCelsius(session.finalAirTempF)
+                      }
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        setSession((prev) => ({
+                          ...prev,
+                          finalAirTempF: Number.isNaN(val)
+                            ? undefined
+                            : tempUnit === 'F'
+                              ? val
+                              : Math.round(val * 1.8 + 32),
+                        }));
                       }}
                       className="tabular-nums"
                     />

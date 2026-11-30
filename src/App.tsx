@@ -10,7 +10,7 @@ import { RecipeTab } from './components/RecipeTab';
 import { BakersLogTab } from './components/BakersLogTab';
 import { ReferencesTab } from './components/ReferencesTab';
 import { useBakeRuntime } from './hooks/useBakeRuntime';
-import { usePersistentState } from './lib/usePersistentState';
+import { readPersisted, usePersistentState, writePersisted } from './lib/usePersistentState';
 import { BakeSession, ProofMode, TempUnit } from './types';
 import {
   calculateTargetVolume,
@@ -148,14 +148,14 @@ export default function App() {
   // Declared before the tab below: a mobile launch with a bake in progress
   // lands on the Now screen rather than the calculator.
   const [activeSession, setActiveSession] = useState<BakeSession>(() => {
-    try {
-      const saved = localStorage.getItem('ferment_active_session');
-      if (saved) {
+    const saved = readPersisted('ferment_active_session');
+    if (saved) {
+      try {
         const parsed: BakeSession = JSON.parse(saved);
         return isStaleDemoBake(parsed) ? { ...parsed, status: 'planning' } : parsed;
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
     }
     return DEFAULT_ACTIVE_SESSION;
   });
@@ -171,22 +171,14 @@ export default function App() {
     return 'plan';
   });
   const [tempUnit, setTempUnit] = useState<TempUnit>(() => {
-    try {
-      return localStorage.getItem('ferment_temp_unit') === 'C' ? 'C' : 'F';
-    } catch {
-      return 'F';
-    }
+    return readPersisted('ferment_temp_unit') === 'C' ? 'C' : 'F';
   });
 
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    try {
-      const saved = localStorage.getItem('ferment_theme');
-      if (saved === 'dark' || saved === 'light') return saved;
-      if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        return 'dark';
-      }
-    } catch {
-      // fallback
+    const saved = readPersisted('ferment_theme');
+    if (saved === 'dark' || saved === 'light') return saved;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
     }
     return 'light';
   });
@@ -208,33 +200,27 @@ export default function App() {
   }, [currentTab]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('ferment_theme', theme);
-      if (theme === 'dark') {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-    } catch {
-      // ignore
+    writePersisted('ferment_theme', theme);
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
     }
   }, [theme]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('ferment_temp_unit', tempUnit);
-    } catch {
-      // ignore
-    }
+    writePersisted('ferment_temp_unit', tempUnit);
   }, [tempUnit]);
 
-  // Load / save active session and log history from localStorage
+  // Load / save active session and log history from persistent storage
   const [logs, setLogs] = useState<BakeSession[]>(() => {
-    try {
-      const saved = localStorage.getItem('ferment_bake_logs');
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // ignore
+    const saved = readPersisted('ferment_bake_logs');
+    if (saved) {
+      try {
+        return JSON.parse(saved) as BakeSession[];
+      } catch {
+        // ignore
+      }
     }
     return INITIAL_LOGS;
   });
@@ -246,19 +232,11 @@ export default function App() {
   const mobileBakeTab = () => 'bake';
 
   useEffect(() => {
-    try {
-      localStorage.setItem('ferment_active_session', JSON.stringify(activeSession));
-    } catch {
-      // ignore
-    }
+    writePersisted('ferment_active_session', JSON.stringify(activeSession));
   }, [activeSession]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('ferment_bake_logs', JSON.stringify(logs));
-    } catch {
-      // ignore
-    }
+    writePersisted('ferment_bake_logs', JSON.stringify(logs));
   }, [logs]);
 
   // Handler: Start a bake from the Calculator tab
@@ -342,8 +320,10 @@ export default function App() {
       date: new Date().toISOString().split('T')[0],
       mixTime: '',
       saltAddedTime: undefined,
+      saltDoughTempF: undefined,
       endingDoughTemp: prev.initialDoughTemp,
       actualEndingVolumeMl: undefined,
+      finalAirTempF: undefined,
       isDomed: false,
       domeLowPointMl: undefined,
       domeHighPointMl: undefined,
@@ -398,6 +378,11 @@ export default function App() {
     setLogs((prev) => prev.filter((item) => item.id !== id));
   };
 
+  // Handler: Update a logged session in place (e.g. crumb grade set from the log detail)
+  const handleUpdateSession = (updated: BakeSession) => {
+    setLogs((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+  };
+
   // Handler: Calibrate new bake from a past bake
   const handleCalibrateNewBake = (prevSession: BakeSession) => {
     const calibratedRise = getCalibratedTargetRise(prevSession.targetRisePercent, prevSession.crumbOutcome);
@@ -410,10 +395,12 @@ export default function App() {
       date: new Date().toISOString().split('T')[0],
       mixTime: '',
       saltAddedTime: undefined,
+      saltDoughTempF: undefined,
       targetRisePercent: calibratedRise,
       targetVolumeMl: targetCalc.rounded,
       calibrationOffsetPercent: prevSession.proofMode === 'counter' ? 0 : calibratedRise - tableRise,
       actualEndingVolumeMl: undefined,
+      finalAirTempF: undefined,
       isDomed: false,
       domeLowPointMl: undefined,
       domeHighPointMl: undefined,
@@ -614,6 +601,7 @@ export default function App() {
               setActiveSession(s);
               setCurrentTab(s.status === 'in_progress' ? mobileBakeTab() : 'tracker');
             }}
+            onUpdateSession={handleUpdateSession}
             onDeleteSession={handleDeleteSession}
             onCalibrateNewBake={handleCalibrateNewBake}
             tempUnit={tempUnit}

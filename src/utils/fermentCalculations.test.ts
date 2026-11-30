@@ -3,8 +3,10 @@ import {
   calculateDomeVolume,
   calibrateTargetRiseForTemp,
   estimateStartingVolumeFromDough,
+  getActualRisePercent,
   getCalibratedTargetRise,
   getCalibrationDelta,
+  getTotalBulkMinutes,
   isUserCalibratableFridgeBake,
   resolveTargetRiseForDoughTemp,
 } from './fermentCalculations';
@@ -87,6 +89,20 @@ describe('calculateDomeVolume', () => {
   it('averages wall low point and dome crown apex', () => {
     expect(calculateDomeVolume(1150, 1350)).toBe(1250);
     expect(calculateDomeVolume(1200, 1200)).toBe(1200);
+  });
+});
+
+describe('log outcome helpers', () => {
+  it('computes actual rise percent from starting and ending volumes', () => {
+    expect(getActualRisePercent(makeSession({ startingVolumeMl: 750, actualEndingVolumeMl: 1050 }))).toBe(40);
+    expect(getActualRisePercent(makeSession({ actualEndingVolumeMl: undefined }))).toBeNull();
+  });
+
+  it('computes total bulk minutes from mix and cutoff clock times', () => {
+    expect(getTotalBulkMinutes(makeSession({ mixTime: '08:19', bulkEndTime: '17:22' }))).toBe(543);
+    expect(getTotalBulkMinutes(makeSession({ mixTime: '08:19 AM', bulkEndTime: '05:22 PM' }))).toBe(543);
+    expect(getTotalBulkMinutes(makeSession({ mixTime: '22:00', bulkEndTime: '01:30' }))).toBe(210);
+    expect(getTotalBulkMinutes(makeSession({ bulkEndTime: undefined }))).toBeNull();
   });
 });
 
