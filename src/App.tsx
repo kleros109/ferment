@@ -19,6 +19,7 @@ import {
   getCalibratedTargetRise,
   getGuideForTemperature,
 } from './utils/fermentCalculations';
+import { normalizeBakeSessionBulkCriteria } from './utils/bulkCriteria';
 import { WaterTempInline } from './components/WaterTempInline';
 import type { Recipe } from './utils/recipe';
 
@@ -151,7 +152,7 @@ export default function App() {
     const saved = readPersisted('ferment_active_session');
     if (saved) {
       try {
-        const parsed: BakeSession = JSON.parse(saved);
+        const parsed: BakeSession = normalizeBakeSessionBulkCriteria(JSON.parse(saved));
         return isStaleDemoBake(parsed) ? { ...parsed, status: 'planning' } : parsed;
       } catch {
         // ignore
@@ -217,7 +218,7 @@ export default function App() {
     const saved = readPersisted('ferment_bake_logs');
     if (saved) {
       try {
-        return JSON.parse(saved) as BakeSession[];
+        return (JSON.parse(saved) as BakeSession[]).map(normalizeBakeSessionBulkCriteria);
       } catch {
         // ignore
       }
@@ -361,7 +362,7 @@ export default function App() {
     setLogs((prev) => {
       const byId = new Map<string, BakeSession>(prev.map((s) => [s.id, s] as const));
       for (const s of imported) {
-        byId.set(s.id, s);
+        byId.set(s.id, normalizeBakeSessionBulkCriteria(s));
       }
       return [...byId.values()].sort((a, b) => (a.date < b.date ? 1 : -1));
     });
