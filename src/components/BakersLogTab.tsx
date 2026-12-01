@@ -22,6 +22,7 @@ import {
   isUserCalibratableFridgeBake,
 } from '../utils/fermentCalculations';
 import { calibrateSpeedFactor } from '../utils/bulkTimeEstimator';
+import { BULK_O_MATIC_CRITERIA } from '../data/sourdoughData';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Alert, AlertDescription } from './ui/alert';
@@ -158,6 +159,7 @@ ${proofLine}
 ${bakeLine}
 
 ASSESSMENT:
+Bulk-O-Matic Signs: ${(() => { const met = BULK_O_MATIC_CRITERIA.filter((c) => (session.checkedBulkCriteria ?? []).includes(c.id)); return met.length ? `${met.length}/9 (${met.map((c) => c.title).join(', ')})` : 'None recorded'; })()}
 Outcome: ${session.crumbOutcome || 'Not assessed'}
 Notes: ${session.crumbNotes || 'None'}
 Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdjustmentPercent > 0 ? '+' : ''}${session.calibrationAdjustmentPercent}% on next bake` : 'None'}
@@ -239,6 +241,9 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
             const outcomeLabel = session.crumbOutcome ? OUTCOME_LABEL[session.crumbOutcome] ?? session.crumbOutcome : null;
             const actualRise = getActualRisePercent(session);
             const totalBulkMinutes = getTotalBulkMinutes(session);
+            const checkedCriteria = BULK_O_MATIC_CRITERIA.filter((c) =>
+              (session.checkedBulkCriteria ?? []).includes(c.id)
+            );
             const gradeDelta = session.crumbOutcome ? getCalibrationDelta(session.crumbOutcome) : 0;
             const nextRise = session.crumbOutcome
               ? getCalibratedTargetRise(session.targetRisePercent, session.crumbOutcome)
@@ -424,6 +429,26 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
                             </div>
                           </div>
                         )}
+                      </div>
+                    )}
+
+                    {/* Bulk-O-Matic signs recorded on the bake during bulk */}
+                    {checkedCriteria.length > 0 && (
+                      <div className="pt-5 border-t border-[var(--border-hairline)] space-y-2.5">
+                        <h3 className="text-[15px] font-semibold text-[var(--ink-primary)]">Bulk-O-Matic signs</h3>
+                        <div className="flex flex-wrap gap-1.5">
+                          {checkedCriteria.map((c) => (
+                            <span
+                              key={c.id}
+                              className="h-9 px-3 inline-flex items-center rounded-lg text-[13px] font-semibold border bg-[var(--surface-card)] text-[var(--ink-secondary)] border-[var(--border-hairline)]"
+                            >
+                              {c.title}
+                            </span>
+                          ))}
+                        </div>
+                        <p className="text-[13px] text-[var(--ink-muted)] tabular-nums">
+                          {checkedCriteria.length} of {BULK_O_MATIC_CRITERIA.length} signs recorded at cutoff
+                        </p>
                       </div>
                     )}
 
