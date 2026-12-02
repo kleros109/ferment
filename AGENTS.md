@@ -34,3 +34,16 @@ When updating this file, preserve this bar for all agents and keep entries conci
 - **Plan recipe** (`src/utils/recipe.ts`, tests in `recipe.test.ts`): anchored to the house baseline at 20% starter: 450 g bread flour, 50 g whole wheat, 100 g starter at 70% hydration, 375 g water (74.5% true hydration). Other starter % keep that total flour and total water (starter's included), so the dough size never changes. Salt is a % of the flour added (bread + whole wheat, not the starter's; default 2% = 10.0 g at baseline, shown to one decimal), so it rises slightly as starter % falls. Starter % is starter / added flour, the convention of Tom's timetables. Base flour, water, salt, starter hydration and whole wheat % are adjustable in Fine-tune and persisted. Plan solves either way: set the bulk hours (starter % from `suggestStarterPct`) or set the starter % (hours estimated).
 - **UI SDK** (`@ui-sdk/react` + `@ui-sdk/core`, pinned exactly, beta): used only for parts `src/components/ui/` lacks; today that is Collapsible (Plan fine-tune, DDT mixer friction, formula breakdown and tips). Read `node_modules/@ui-sdk/react/docs/llms.txt` before adding a part. `@ui-sdk/core/web.css` is not imported; style through `data-slot` selectors in `src/index.css`. Keep the local `ui/` parts; never migrate them without Chris's OK.
 - **Monochrome**: `src/index.css` maps every Tailwind colour scale to grays (`@theme`, with a `.dark` override so solid fills are black in light mode and white in dark). Use `bg-amber-600 text-white dark:text-stone-950` for a solid fill; never pair a solid chromatic fill with `text-stone-950` alone.
+
+## Swarm ownership & done contract
+
+- **Ownership tracks (for parallel `/swarm` runs):**
+  - `src/components/`, `src/index.css`: UI screens and monochrome styling (do not edit `src/hooks/useBakeRuntime.ts` or `src/utils/` without `@coordinator` sign-off; keep `NowScreen` keyboard-free on mobile).
+  - `src/utils/`: fermentation math, recipe calculations, and `*.test.ts` (keep all 20 TSJ grid points pinned unless a new TSJ source is supplied).
+  - `src/hooks/`, `src/lib/`, `src/App.tsx`, `src/main.tsx`: bake runtime, persistence, and tab routing (one worker or `@coordinator` only; never mix runtime timer state into `ferment_active_session`).
+  - `public/sw.js`, `public/manifest.webmanifest`: PWA shell and cache (bump `CACHE_NAME` whenever app shell changes).
+- **Done means:**
+  - `bun run lint`, `bun test`, and `bun run build` all pass.
+  - Every finding or change cites repo-relative paths and 1-based line numbers; unverified checks are marked `not measured`.
+  - Post `@verifier [done]` with a summary under 15 lines; for writing swarms, run `@verifier` on a different model family than the workers.
+- **Never:** push, deploy, touch `.env*`, run `npm`/`npx`, edit outside owned paths, or migrate `src/components/ui/` without Chris's OK.
