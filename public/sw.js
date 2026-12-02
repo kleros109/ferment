@@ -5,7 +5,8 @@
 // Bump CACHE_NAME whenever the app shell changes: the module bundle is served
 // cache-first under this name, so an installed home-screen app would otherwise
 // keep the previous shell after an update.
-const CACHE_NAME = 'ferment-v23';
+const CACHE_NAME = 'ferment-v24';
+const PRECACHE_ASSETS = [];
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -14,6 +15,7 @@ const PRECACHE_URLS = [
   '/pwa-512.png',
   '/apple-touch-icon.png',
   '/icon.svg',
+  ...PRECACHE_ASSETS,
 ];
 
 self.addEventListener('install', (event) => {
@@ -41,8 +43,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Never cache cross-origin (Google Fonts CSS still benefits but keep simple:
-  // cache-first for fonts too, they are immutable-ish versioned URLs).
+  // Skip cross-origin requests (e.g., Google Fonts) so external failures or
+  // opaque responses never enter the app shell cache.
+  if (url.origin !== self.location.origin) return;
   const isNavigation = request.mode === 'navigate';
 
   if (isNavigation) {
@@ -50,8 +53,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+          if (response.ok) {
+            const copy = response.clone();
+            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)));
+          }
           return response;
         })
         .catch(() => caches.match('/index.html').then((r) => r || caches.match('/')))
@@ -60,12 +65,12 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
+    caches.match(request, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((response) => {
         if (response.ok && url.origin === self.location.origin) {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)));
         }
         return response;
       });

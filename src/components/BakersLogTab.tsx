@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import {
   ScrollText,
   ChevronDown,
@@ -69,11 +69,6 @@ export function BakersLogTab({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const completedLogs = useMemo(
-    () => logs.filter((s) => s.crumbOutcome && s.status === 'completed'),
-    [logs]
-  );
 
   const handleImportFile = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -223,7 +218,7 @@ Calibration: ${session.calibrationAdjustmentPercent ? `${session.calibrationAdju
       )}
 
       {/* Calibration insights */}
-      <CalibrationInsights logs={completedLogs} tempUnit={tempUnit} />
+      <CalibrationInsights logs={logs} tempUnit={tempUnit} />
 
       {/* Logs list */}
       <div className="space-y-4">

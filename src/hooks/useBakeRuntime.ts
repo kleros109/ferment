@@ -208,14 +208,15 @@ export function useBakeRuntime(sessionId: string): BakeRuntimeController {
   }, []);
 
   const toggleTimer = useCallback(() => {
-    setNowMs(Date.now());
+    const now = Date.now();
+    setNowMs(now);
     setState((prev) => {
       if (prev.timerRunning) {
-        const left = prev.timerEndsAt !== null ? Math.max(0, prev.timerEndsAt - Date.now()) : prev.timerRemainingMs;
+        const left = prev.timerEndsAt !== null ? Math.max(0, prev.timerEndsAt - now) : prev.timerRemainingMs;
         return { ...prev, timerRunning: false, timerEndsAt: null, timerRemainingMs: left };
       }
       const resumeFrom = prev.timerRemainingMs > 0 ? prev.timerRemainingMs : prev.timerDurationMs;
-      return { ...prev, timerRunning: true, timerEndsAt: Date.now() + resumeFrom, timerRemainingMs: resumeFrom };
+      return { ...prev, timerRunning: true, timerEndsAt: now + resumeFrom, timerRemainingMs: resumeFrom };
     });
   }, []);
 

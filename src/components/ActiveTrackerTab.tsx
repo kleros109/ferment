@@ -1,4 +1,4 @@
-import { useState, Dispatch, SetStateAction } from 'react';
+import { useState, useEffect, Dispatch, SetStateAction } from 'react';
 import {
   Play,
   Pause,
@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronUp,
   Check,
+  Clock,
 } from 'lucide-react';
 import { BakeSession, BulkFoldRound, TempUnit } from '../types';
 import { BakeRuntimeController, BAKE_STEPS, TOTAL_STEPS } from '../hooks/useBakeRuntime';
@@ -38,11 +39,45 @@ interface ActiveTrackerTabProps {
   runtime: BakeRuntimeController;
   onSaveToLog: (session: BakeSession) => void;
   onOpenBulkOMatic: () => void;
+  onStartNewBake?: () => void;
   onResetBake?: () => void;
   onAbandonBake?: () => void;
 }
 
 type TimerQuickPreset = 'fold' | 'rest' | 'steam';
+
+function toHHMM(d: Date): string {
+  return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+}
+
+function toTimeInputValue(clockStr?: string): string {
+  if (!clockStr) return '';
+  const m = /^(\d{1,2}):(\d{2})(?:\s*([AP])\.?\s*M\.?)?$/i.exec(clockStr.trim());
+  if (!m) return '';
+  let hours = Number(m[1]);
+  const minutes = Number(m[2]);
+  if (minutes > 59) return '';
+  if (m[3]) {
+    if (hours < 1 || hours > 12) return '';
+    hours = (hours % 12) + (m[3].toUpperCase() === 'P' ? 12 : 0);
+  } else if (hours > 23) {
+    return '';
+  }
+  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+}
+
+function clampDomeVolumes(prev: BakeSession): BakeSession {
+  const minVol = Math.max(100, prev.startingVolumeMl);
+  const nextLow = Math.max(minVol, prev.domeLowPointMl ?? minVol);
+  const nextHigh = Math.max(nextLow, prev.domeHighPointMl ?? nextLow);
+  return {
+    ...prev,
+    isDomed: true,
+    domeLowPointMl: nextLow,
+    domeHighPointMl: nextHigh,
+    actualEndingVolumeMl: calculateDomeVolume(nextLow, nextHigh),
+  };
+}
 
 export function ActiveTrackerTab({
   session,
@@ -52,6 +87,7 @@ export function ActiveTrackerTab({
   runtime,
   onSaveToLog,
   onOpenBulkOMatic,
+  onStartNewBake,
   onResetBake,
   onAbandonBake,
 }: ActiveTrackerTabProps) {
@@ -72,14 +108,22 @@ export function ActiveTrackerTab({
     : session.actualEndingVolumeMl ?? session.startingVolumeMl;
   const [showCoolingCurve, setShowCoolingCurve] = useState<boolean>(false);
 
+  useEffect(() => {
+    if (session.endingDoughTemp) {
+      setRoundTempF(session.endingDoughTemp);
+    }
+  }, [session.endingDoughTemp]);
+
   const handleAddFoldRound = () => {
+    const safeTempF = Math.min(95, Math.max(55, Math.round(roundTempF || session.endingDoughTemp || 75)));
+    setRoundTempF(safeTempF);
     const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const newRound: BulkFoldRound = {
       id: Date.now().toString(),
       roundNumber: session.handlingRounds.length + 1,
       time: nowStr,
       type: roundType,
-      doughTemp: roundTempF,
+      doughTemp: safeTempF,
       notes: roundNote.trim() || undefined,
     };
     setSession((prev) => {
@@ -87,15 +131,15 @@ export function ActiveTrackerTab({
         return {
           ...prev,
           handlingRounds: [...prev.handlingRounds, newRound],
-          endingDoughTemp: roundTempF,
+          endingDoughTemp: safeTempF,
         };
       }
-      const resolved = resolveTargetRiseForDoughTemp(logs, roundTempF, prev.calibrationOffsetPercent ?? 0);
+      const resolved = resolveTargetRiseForDoughTemp(logs, safeTempF, prev.calibrationOffsetPercent ?? 0);
       const targetCalc = calculateTargetVolume(prev.startingVolumeMl, resolved.targetRise, 50);
       return {
         ...prev,
         handlingRounds: [...prev.handlingRounds, newRound],
-        endingDoughTemp: roundTempF,
+        endingDoughTemp: safeTempF,
         targetRisePercent: resolved.targetRise,
         targetVolumeMl: targetCalc.rounded,
         calibrationOffsetPercent: resolved.offsetFromTable,
@@ -182,6 +226,29 @@ export function ActiveTrackerTab({
       </CardContent>
     </Card>
   );
+
+  if (session.status !== 'in_progress') {
+    return (
+      <div className="max-w-md mx-auto py-12 text-center space-y-5">
+        <div className="w-12 h-12 mx-auto rounded-2xl bg-[var(--surface-subtle)] flex items-center justify-center text-[var(--ink-primary)]">
+          <Clock className="w-6 h-6" />
+        </div>
+        <div className="space-y-2">
+          <h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[var(--ink-primary)]">
+            No bake in progress
+          </h1>
+          <p className="text-[15px] text-[var(--ink-muted)] max-w-[40ch] mx-auto">
+            Set your dough temperature and timing on Plan, then start a bake to track folds, rise, and timers here.
+          </p>
+        </div>
+        {onStartNewBake && (
+          <Button type="button" size="lg" className="w-full" onClick={onStartNewBake}>
+            Plan a bake
+          </Button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -312,7 +379,7 @@ export function ActiveTrackerTab({
                     </label>
                     <Input
                       type="time"
-                      value={session.mixTime}
+                      value={toTimeInputValue(session.mixTime)}
                       onChange={(e) => setSession((prev) => ({ ...prev, mixTime: e.target.value }))}
                       className="tabular-nums"
                     />
@@ -323,7 +390,7 @@ export function ActiveTrackerTab({
                     </label>
                     <Input
                       type="time"
-                      value={session.saltAddedTime || ''}
+                      value={toTimeInputValue(session.saltAddedTime)}
                       onChange={(e) => setSession((prev) => ({ ...prev, saltAddedTime: e.target.value || undefined }))}
                       className="tabular-nums"
                     />
@@ -365,11 +432,21 @@ export function ActiveTrackerTab({
                       </Button>
                       <Input
                         type="number"
+                        min={100}
+                        max={5000}
                         value={session.startingVolumeMl}
                         onChange={(e) => {
-                          const val = parseInt(e.target.value) || 0;
+                          const val = parseInt(e.target.value, 10) || 0;
                           const targetCalc = calculateTargetVolume(val, session.targetRisePercent, 50);
                           setSession((prev) => ({ ...prev, startingVolumeMl: val, targetVolumeMl: targetCalc.rounded }));
+                        }}
+                        onBlur={() => {
+                          setSession((prev) => {
+                            const clamped = Math.min(5000, Math.max(100, prev.startingVolumeMl || 100));
+                            if (clamped === prev.startingVolumeMl) return prev;
+                            const targetCalc = calculateTargetVolume(clamped, prev.targetRisePercent, 50);
+                            return { ...prev, startingVolumeMl: clamped, targetVolumeMl: targetCalc.rounded };
+                          });
                         }}
                         className="text-center font-semibold tabular-nums"
                       />
@@ -476,11 +553,20 @@ export function ActiveTrackerTab({
                       </label>
                       <Input
                         type="number"
+                        min={tempUnit === 'F' ? 55 : 13}
+                        max={tempUnit === 'F' ? 95 : 35}
                         step={tempUnit === 'F' ? 1 : 0.5}
                         value={tempUnit === 'F' ? roundTempF : fahrenheitToCelsius(roundTempF)}
                         onChange={(e) => {
-                          const val = parseFloat(e.target.value) || 0;
+                          const val = parseFloat(e.target.value);
+                          if (Number.isNaN(val)) {
+                            setRoundTempF(0);
+                            return;
+                          }
                           setRoundTempF(tempUnit === 'F' ? val : Math.round(val * 1.8 + 32));
+                        }}
+                        onBlur={() => {
+                          setRoundTempF((cur) => Math.min(95, Math.max(55, Math.round(cur || session.endingDoughTemp || 75))));
                         }}
                         className="tabular-nums"
                       />
@@ -609,21 +695,22 @@ export function ActiveTrackerTab({
                     </label>
                     <Input
                       type="number"
+                      min={session.startingVolumeMl}
                       value={domeLow}
                       onChange={(e) => {
-                        const val = parseInt(e.target.value) || 0;
+                        const val = parseInt(e.target.value, 10) || 0;
                         setSession((prev) => {
-                          const hi = prev.domeHighPointMl ?? Math.max(val, prev.actualEndingVolumeMl ?? prev.startingVolumeMl);
-                          const nextHi = Math.max(val, hi);
+                          const hi = prev.domeHighPointMl ?? prev.actualEndingVolumeMl ?? prev.startingVolumeMl;
                           return {
                             ...prev,
                             isDomed: true,
                             domeLowPointMl: val,
-                            domeHighPointMl: nextHi,
-                            actualEndingVolumeMl: calculateDomeVolume(val, nextHi),
+                            domeHighPointMl: hi,
+                            actualEndingVolumeMl: calculateDomeVolume(val, Math.max(val, hi)),
                           };
                         });
                       }}
+                      onBlur={() => setSession(clampDomeVolumes)}
                       className="tabular-nums"
                     />
                   </div>
@@ -633,21 +720,22 @@ export function ActiveTrackerTab({
                     </label>
                     <Input
                       type="number"
+                      min={domeLow}
                       value={domeHigh}
                       onChange={(e) => {
-                        const val = parseInt(e.target.value) || 0;
+                        const val = parseInt(e.target.value, 10) || 0;
                         setSession((prev) => {
                           const lo = prev.domeLowPointMl ?? prev.actualEndingVolumeMl ?? prev.startingVolumeMl;
-                          const nextLo = Math.min(lo, val);
                           return {
                             ...prev,
                             isDomed: true,
-                            domeLowPointMl: nextLo,
+                            domeLowPointMl: lo,
                             domeHighPointMl: val,
-                            actualEndingVolumeMl: calculateDomeVolume(nextLo, val),
+                            actualEndingVolumeMl: calculateDomeVolume(Math.min(lo, val), val),
                           };
                         });
                       }}
+                      onBlur={() => setSession(clampDomeVolumes)}
                       className="tabular-nums"
                     />
                   </div>
@@ -716,7 +804,7 @@ export function ActiveTrackerTab({
                   <Button
                     type="button"
                     onClick={() => {
-                      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                      const now = toHHMM(new Date());
                       setSession((prev) => ({
                         ...prev,
                         actualEndingVolumeMl: currentCheckVolume,

@@ -8,6 +8,7 @@ import {
   bulkHoursFromSession,
   calibrateSpeedFactor,
   estimateBulkHours,
+  formatHours,
   parseClockMinutes,
   suggestStarterPct,
 } from './bulkTimeEstimator';
@@ -174,5 +175,46 @@ describe('calibrateSpeedFactor', () => {
       bake({ bulkEndTime: '23:30', date: '2026-11-03' }),
     ];
     expect(calibrateSpeedFactor(logs).factor).toBeCloseTo(0.8, 2);
+  });
+
+  test('ignores equal-time wrap, zero ending volume, negative starter, and negative temp', () => {
+    const logs = [
+      bake({ bulkEndTime: '08:00', date: '2026-11-01' }), // equal to mixTime -> null
+      bake({ bulkEndTime: '17:00', actualEndingVolumeMl: 0, date: '2026-11-02' }),
+      bake({ bulkEndTime: '17:00', starterWeight: -50, date: '2026-11-03' }),
+      bake({ bulkEndTime: '17:00', endingDoughTemp: -10, initialDoughTemp: -10, date: '2026-11-04' }),
+    ];
+    expect(bulkHoursFromSession({ mixTime: '08:00', bulkEndTime: '08:00' })).toBeNull();
+    expect(calibrateSpeedFactor(logs).samples.length).toBe(0);
+    expect(calibrateSpeedFactor(logs).factor).toBe(1);
+  });
+});
+
+describe('edge cases and formatting', () => {
+  test('NaN inputs return measured: false and non-ok starter suggestion', () => {
+    const est = estimateBulkHours({ doughTempF: NaN, starterPct: 20, targetRisePct: 75 });
+    expect(est.measured).toBe(false);
+    expect(Number.isNaN(est.hours)).toBe(true);
+
+    const sug = suggestStarterPct({ doughTempF: 70, availableHours: NaN, targetRisePct: 75 });
+    expect(sug.kind).not.toBe('ok');
+  });
+
+  test('hoursTo100 is never less than hoursTo75 at ultra-low starter %', () => {
+    const est = estimateBulkHours({ doughTempF: 72, starterPct: 0.5, targetRisePct: 85 });
+    expect(est.hoursTo100).toBeGreaterThanOrEqual(est.hoursTo75);
+    expect(est.hours).toBeGreaterThanOrEqual(est.hoursTo75);
+    expect(est.hours).toBeLessThanOrEqual(est.hoursTo100);
+  });
+
+  test('parseClockMinutes handles spaced periods and rejects invalid seconds', () => {
+    expect(parseClockMinutes('5:12 p. m.')).toBe(17 * 60 + 12);
+    expect(parseClockMinutes('08:00:65')).toBeNull();
+  });
+
+  test('formatHours formats hours and 15m increments', () => {
+    expect(formatHours(0.5)).toBe('30m');
+    expect(formatHours(12)).toBe('12h');
+    expect(formatHours(12.26)).toBe('12h 15m');
   });
 });

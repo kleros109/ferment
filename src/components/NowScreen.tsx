@@ -60,11 +60,30 @@ interface NowScreenProps {
   onAbandonBake?: () => void;
 }
 
+function toHHMM(d: Date): string {
+  return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+}
+
+function formatClockDisplay(clockStr?: string): string {
+  if (!clockStr) return '';
+  const m = /^(\d{1,2}):(\d{2})(?:\s*([AP])\.?\s*M\.?)?$/i.exec(clockStr.trim());
+  if (!m) return clockStr;
+  let hours = Number(m[1]);
+  const minutes = Number(m[2]);
+  if (minutes > 59) return clockStr;
+  if (m[3]) {
+    if (hours < 1 || hours > 12) return clockStr;
+    hours = (hours % 12) + (m[3].toUpperCase() === 'P' ? 12 : 0);
+  } else if (hours > 23) {
+    return clockStr;
+  }
+  const d = new Date();
+  d.setHours(hours, minutes, 0, 0);
+  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
 function clockMinutesAgo(minutesAgo: number): string {
-  return new Date(Date.now() - minutesAgo * 60_000).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return toHHMM(new Date(Date.now() - minutesAgo * 60_000));
 }
 
 function shiftClockTime(clockStr: string, deltaMinutes: number): string {
@@ -77,7 +96,7 @@ function shiftClockTime(clockStr: string, deltaMinutes: number): string {
   }
   const d = new Date();
   d.setHours(hours, minutes + deltaMinutes, 0, 0);
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return toHHMM(d);
 }
 
 export function NowScreen({
@@ -300,7 +319,7 @@ export function NowScreen({
     setSession((prev) => ({
       ...prev,
       actualEndingVolumeMl: measuredMl,
-      bulkEndTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      bulkEndTime: clockMinutesAgo(0),
     }));
     runtime.nextStep();
   };
@@ -358,7 +377,7 @@ export function NowScreen({
         ? 'Mix flour, water, and starter (hold back salt)'
         : !session.saltAddedTime
           ? `Fermentolyse 30 min, then mix in ${session.saltWeight} g salt`
-          : `Salt added at ${session.saltAddedTime}, ready for folds`
+          : `Salt added at ${formatClockDisplay(session.saltAddedTime)}, ready for folds`
       : step === 2
         ? `Fold round ${session.handlingRounds.length + 1}, every 30 min`
         : step === 3
@@ -610,7 +629,7 @@ export function NowScreen({
 
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-hairline)]">
                   <span className="text-[15px] text-[var(--ink-secondary)] tabular-nums">
-                    Bulk started at <strong className="text-[var(--ink-primary)]">{session.mixTime}</strong>
+                    Bulk started at <strong className="text-[var(--ink-primary)]">{formatClockDisplay(session.mixTime)}</strong>
                   </span>
                   <div className="flex items-center gap-1.5">
                     <Button type="button" variant="outline" size="sm" onClick={() => nudgeMixTime(-15)}>
@@ -649,8 +668,8 @@ export function NowScreen({
                 <div className="space-y-3 pt-2 border-t border-[var(--border-hairline)]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[15px] text-[var(--ink-secondary)] tabular-nums">
-                      Mixed <strong className="text-[var(--ink-primary)]">{session.mixTime}</strong> · salt{' '}
-                      <strong className="text-[var(--ink-primary)]">{session.saltAddedTime}</strong>
+                      Mixed <strong className="text-[var(--ink-primary)]">{formatClockDisplay(session.mixTime)}</strong> · salt{' '}
+                      <strong className="text-[var(--ink-primary)]">{formatClockDisplay(session.saltAddedTime)}</strong>
                     </span>
                     <div className="flex items-center gap-1.5">
                       <Button type="button" variant="outline" size="sm" onClick={() => nudgeMixTime(-15)}>

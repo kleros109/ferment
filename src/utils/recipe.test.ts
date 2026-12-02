@@ -36,4 +36,37 @@ describe('buildRecipe', () => {
     }
     expect(base.trueHydrationPct).toBeCloseTo(74.5, 1);
   });
+
+  test('custom starterHydrationPct, wholeWheatPct, and base weights preserve flour and water', () => {
+    const inputBase = {
+      baseFlourG: 600,
+      baseStarterPct: 15,
+      baseWaterG: 420,
+      saltPct: 2.2,
+      starterHydrationPct: 100,
+      wholeWheatPct: 25,
+    };
+    const atBase = buildRecipe({ ...inputBase, starterPct: 15 });
+    const atLow = buildRecipe({ ...inputBase, starterPct: 5 });
+
+    expect(atLow.addedFlourG + atLow.starterFlourG).toBeCloseTo(atBase.addedFlourG + atBase.starterFlourG, 6);
+    expect(atLow.waterG + atLow.starterWaterG).toBeCloseTo(atBase.waterG + atBase.starterWaterG, 6);
+    expect(atLow.trueHydrationPct).toBeCloseTo(atBase.trueHydrationPct, 6);
+    expect(atLow.wholeWheatG / atLow.addedFlourG).toBeCloseTo(0.25, 6);
+    expect(atLow.saltG / atLow.addedFlourG).toBeCloseTo(0.022, 6);
+  });
+
+  test('clamps added water to 0 when starterWater exceeds totalWater', () => {
+    const clamped = buildRecipe({
+      ...BASE_RECIPE,
+      baseWaterG: 0,
+      starterHydrationPct: 150,
+      starterPct: 30,
+    });
+    expect(clamped.waterG).toBe(0);
+    expect(clamped.totalDoughG).toBeCloseTo(
+      clamped.addedFlourG + clamped.starterG + clamped.saltG,
+      6
+    );
+  });
 });

@@ -114,18 +114,30 @@ const RISE_CURVE_K = 0.362;
  * (20% starter): see the tests for the four cross-checks.
  */
 export function estimateBulkHours({ doughTempF, starterPct, targetRisePct, speedFactor = 1 }: EstimateInput): BulkEstimate {
+  if (!Number.isFinite(doughTempF) || !Number.isFinite(starterPct) || !Number.isFinite(targetRisePct)) {
+    return {
+      hours: NaN,
+      hoursTo75: NaN,
+      hoursTo100: NaN,
+      targetRisePct,
+      measured: false,
+      notes: ['Invalid numeric input.'],
+    };
+  }
   const s = Math.max(0.5, starterPct);
   const t75 = gridOrScaled(TSJ_HOURS_75, FIT_75, doughTempF, s);
-  const t100 = gridOrScaled(TSJ_HOURS_100, FIT_100, doughTempF, s);
+  const t100 = Math.max(t75, gridOrScaled(TSJ_HOURS_100, FIT_100, doughTempF, s));
   const rise = Math.max(5, targetRisePct);
   let raw: number;
   if (rise < 75) {
     raw = t75 * Math.pow(rise / 75, RISE_CURVE_K);
   } else if (rise > 100) {
     raw = t100 * Math.pow(rise / 100, RISE_CURVE_K);
+  } else if (t100 === t75) {
+    raw = t75;
   } else {
     const w = Math.log(rise / 75) / Math.log(100 / 75);
-    raw = Math.exp(Math.log(t75) * (1 - w) + Math.log(t100) * w);
+    raw = Math.min(t100, Math.max(t75, Math.exp(Math.log(t75) * (1 - w) + Math.log(t100) * w)));
   }
 
   const notes: string[] = [];
@@ -133,13 +145,13 @@ export function estimateBulkHours({ doughTempF, starterPct, targetRisePct, speed
     notes.push(`Tom measured 66–74°F; ${Math.round(doughTempF)}°F is extrapolated.`);
   }
   if (starterPct < GRID_STARTER_PCT[0] || starterPct > GRID_STARTER_PCT[GRID_STARTER_PCT.length - 1]) {
-    notes.push(`Tom measured 5–20% starter; ${Math.round(starterPct * 10) / 10}% is extrapolated.`);
+    notes.push(`Tom measured 5–20% starter; ${Math.round(s * 10) / 10}% is extrapolated.`);
   }
   if (rise < 75 || rise > 100) {
-    notes.push(`Tom timed 75% and 100% rises; +${Math.round(rise)}% is read off the curve between them.`);
+    notes.push(`Tom timed 75% and 100% rises; +${Math.round(rise)}% is extrapolated from them.`);
   }
 
-  const f = speedFactor > 0 ? speedFactor : 1;
+  const f = Number.isFinite(speedFactor) && speedFactor > 0 ? speedFactor : 1;
   return {
     hours: raw * f,
     hoursTo75: t75 * f,
@@ -173,7 +185,14 @@ export function suggestStarterPct(params: {
     estimateBulkHours({ doughTempF, starterPct: pct, targetRisePct, speedFactor }).hours;
 
   const shortest = hoursAt(SUGGEST_MAX_STARTER);
-  if (shortest > availableHours) {
+  if (
+    !Number.isFinite(doughTempF) ||
+    !Number.isFinite(availableHours) ||
+    !Number.isFinite(targetRisePct) ||
+    availableHours <= 0 ||
+    !Number.isFinite(shortest) ||
+    shortest > availableHours
+  ) {
     return { kind: 'too-cold', maxStarterPct: SUGGEST_MAX_STARTER, shortestHours: shortest };
   }
   const longest = hoursAt(SUGGEST_MIN_STARTER);
@@ -200,12 +219,12 @@ export function suggestStarterPct(params: {
 /** Parses "14:05", "2:05 PM", "02:05 pm" into minutes after midnight. */
 export function parseClockMinutes(value?: string): number | null {
   if (!value) return null;
-  const m = value.trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp]\.?[Mm]\.?)?$/);
+  const m = value.trim().match(/^(\d{1,2}):(\d{2})(?::[0-5]\d)?\s*([AaPp]\.?\s*[Mm]\.?)?$/);
   if (!m) return null;
   let h = parseInt(m[1], 10);
   const min = parseInt(m[2], 10);
   if (min > 59 || h > 23) return null;
-  const ampm = m[3]?.toLowerCase().replace(/\./g, '');
+  const ampm = m[3]?.toLowerCase().replace(/[\s.]/g, '');
   if (ampm) {
     if (h < 1 || h > 12) return null;
     if (ampm === 'pm' && h !== 12) h += 12;
@@ -220,22 +239,45 @@ export function bulkHoursFromSession(session: Pick<BakeSession, 'mixTime' | 'bul
   const end = parseClockMinutes(session.bulkEndTime);
   if (start === null || end === null) return null;
   let diff = end - start;
-  if (diff <= 0) diff += 24 * 60;
+  if (diff === 0) return null;
+  if (diff < 0) diff += 24 * 60;
   return diff / 60;
 }
 
 export function starterPctFromSession(session: Pick<BakeSession, 'starterWeight' | 'totalFlourWeight'>): number | null {
-  if (!session.totalFlourWeight || session.totalFlourWeight <= 0 || !session.starterWeight) return null;
+  if (
+    !Number.isFinite(session.totalFlourWeight) ||
+    session.totalFlourWeight <= 0 ||
+    !Number.isFinite(session.starterWeight) ||
+    session.starterWeight <= 0
+  ) {
+    return null;
+  }
   return (session.starterWeight / session.totalFlourWeight) * 100;
 }
 
 function achievedRisePct(session: BakeSession): number | null {
-  if (!session.startingVolumeMl || session.startingVolumeMl <= 0) return null;
+  if (!Number.isFinite(session.startingVolumeMl) || session.startingVolumeMl <= 0) return null;
   let endVol = session.actualEndingVolumeMl;
-  if (session.isDomed && session.domeLowPointMl && session.domeHighPointMl) {
+  if (
+    session.isDomed &&
+    typeof session.domeLowPointMl === 'number' &&
+    Number.isFinite(session.domeLowPointMl) &&
+    session.domeLowPointMl > 0 &&
+    typeof session.domeHighPointMl === 'number' &&
+    Number.isFinite(session.domeHighPointMl) &&
+    session.domeHighPointMl > 0
+  ) {
     endVol = (session.domeLowPointMl + session.domeHighPointMl) / 2;
   }
-  if (!endVol) return session.targetRisePercent || null;
+  if (endVol === undefined || endVol === null) {
+    return typeof session.targetRisePercent === 'number' &&
+      Number.isFinite(session.targetRisePercent) &&
+      session.targetRisePercent > 0
+      ? session.targetRisePercent
+      : null;
+  }
+  if (!Number.isFinite(endVol) || endVol <= 0) return null;
   const rise = ((endVol - session.startingVolumeMl) / session.startingVolumeMl) * 100;
   return rise > 0 ? rise : null;
 }
@@ -264,8 +306,9 @@ export function calibrateSpeedFactor(logs: BakeSession[], maxSamples = 5): Speed
     const pct = starterPctFromSession(s);
     const rise = achievedRisePct(s);
     const temp = s.endingDoughTemp || s.initialDoughTemp;
-    if (!hours || hours < 1 || hours > 30 || !pct || !rise || !temp) continue;
+    if (!hours || hours < 1 || hours > 30 || !pct || !rise || typeof temp !== 'number' || !Number.isFinite(temp) || temp <= 0) continue;
     const predicted = estimateBulkHours({ doughTempF: temp, starterPct: pct, targetRisePct: rise }).hours;
+    if (!Number.isFinite(predicted) || predicted <= 0) continue;
     const ratio = hours / predicted;
     if (ratio < 0.25 || ratio > 4) continue; // almost certainly a typo in the log
     samples.push({ id: s.id, date: s.date, ratio });

@@ -152,8 +152,16 @@ export default function App() {
     const saved = readPersisted('ferment_active_session');
     if (saved) {
       try {
-        const parsed: BakeSession = normalizeBakeSessionBulkCriteria(JSON.parse(saved));
-        return isStaleDemoBake(parsed) ? { ...parsed, status: 'planning' } : parsed;
+        const parsed: unknown = JSON.parse(saved);
+        if (
+          parsed &&
+          typeof parsed === 'object' &&
+          !Array.isArray(parsed) &&
+          typeof (parsed as BakeSession).id === 'string'
+        ) {
+          const session = normalizeBakeSessionBulkCriteria(parsed as BakeSession);
+          return isStaleDemoBake(session) ? { ...session, status: 'planning' } : session;
+        }
       } catch {
         // ignore
       }
@@ -218,7 +226,10 @@ export default function App() {
     const saved = readPersisted('ferment_bake_logs');
     if (saved) {
       try {
-        return (JSON.parse(saved) as BakeSession[]).map(normalizeBakeSessionBulkCriteria);
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return (parsed as BakeSession[]).map(normalizeBakeSessionBulkCriteria);
+        }
       } catch {
         // ignore
       }
@@ -420,10 +431,21 @@ export default function App() {
 
   // Shared state for Plan and Water Temp (DDT) screens.
   // Default Bread Code model: dough temp equals kitchen room temp (room-temp water).
+  const isCustomDdtValue = (v: unknown): v is { doughTempF: number; waterTempF: number } | null =>
+    v === null ||
+    (typeof v === 'object' &&
+      v !== null &&
+      !Array.isArray(v) &&
+      typeof (v as { doughTempF?: unknown }).doughTempF === 'number' &&
+      Number.isFinite((v as { doughTempF: number }).doughTempF) &&
+      typeof (v as { waterTempF?: unknown }).waterTempF === 'number' &&
+      Number.isFinite((v as { waterTempF: number }).waterTempF));
+
   const [roomTempF, setRoomTempF] = usePersistentState<number>('ferment_room_temp_f', 70);
   const [customDdt, setCustomDdt] = usePersistentState<{ doughTempF: number; waterTempF: number } | null>(
     'ferment_custom_ddt',
-    null
+    null,
+    isCustomDdtValue
   );
   const [calculatorFlourGrams, setCalculatorFlourGrams] = useState<number>(500);
   const [calculatorStartingVolumeMl, setCalculatorStartingVolumeMl] = useState<number>(750);
@@ -567,6 +589,7 @@ export default function App() {
             runtime={runtime}
             onSaveToLog={handleSaveToLog}
             onOpenBulkOMatic={() => setCurrentTab('bulk-o-matic')}
+            onStartNewBake={() => setCurrentTab('plan')}
             onResetBake={handleResetBake}
             onAbandonBake={handleAbandonBake}
           />
@@ -577,11 +600,11 @@ export default function App() {
             session={activeSession}
             setSession={setActiveSession}
             onProceedToShape={() => {
+              const now = new Date();
+              const hhmm = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
               setActiveSession((prev) => ({
                 ...prev,
-                bulkEndTime:
-                  prev.bulkEndTime ||
-                  new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                bulkEndTime: prev.bulkEndTime || hhmm,
               }));
               if (runtime.step < 5) runtime.setStep(5);
               setCurrentTab('bake');

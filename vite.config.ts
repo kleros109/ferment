@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
@@ -64,9 +65,59 @@ function aistudioMediaPlugin(): Plugin {
 }
 // LINT.ThenChange(//depot/google3/java/com/google/alkali/boq/makersuite/applet_dev_service/templates/initializers/react_theme/vite.config.ts:aistudio_media_plugin)
 
+/** Injects hashed bundle URLs and a content-derived cache name into dist/sw.js. */
+function swPrecachePlugin(): Plugin {
+  let outDir = 'dist';
+  let writeEnabled = true;
+  let assetUrls: string[] = [];
+  let buildHash = '';
+
+  return {
+    name: 'vite-plugin-sw-precache',
+    apply: 'build',
+    configResolved(config) {
+      outDir = config.build.outDir;
+      writeEnabled = config.build.write !== false;
+    },
+    generateBundle(_options, bundle) {
+      const files = Object.keys(bundle)
+        .filter((fileName) => fileName.startsWith('assets/'))
+        .sort();
+      assetUrls = files.map((fileName) => `/${fileName}`);
+      const hash = crypto.createHash('sha256');
+      for (const fileName of files) {
+        hash.update(fileName);
+        const entry = bundle[fileName];
+        if (entry.type === 'chunk') hash.update(entry.code);
+        else if (entry.type === 'asset') hash.update(entry.source);
+      }
+      const htmlEntry = bundle['index.html'];
+      if (htmlEntry && htmlEntry.type === 'asset') {
+        hash.update(htmlEntry.source);
+      }
+      buildHash = hash.digest('hex').slice(0, 8);
+    },
+    closeBundle() {
+      if (!writeEnabled || !buildHash) return;
+      const swPath = path.resolve(__dirname, outDir, 'sw.js');
+      if (!fs.existsSync(swPath)) return;
+      let sw = fs.readFileSync(swPath, 'utf8');
+      sw = sw.replace(
+        /const CACHE_NAME = '([^']+)';/,
+        (_m, base) => `const CACHE_NAME = '${base}-${buildHash}';`,
+      );
+      sw = sw.replace(
+        'const PRECACHE_ASSETS = [];',
+        `const PRECACHE_ASSETS = ${JSON.stringify(assetUrls)};`,
+      );
+      fs.writeFileSync(swPath, sw);
+    },
+  };
+}
+
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss(), aistudioMediaPlugin()],
+    plugins: [react(), tailwindcss(), aistudioMediaPlugin(), swPrecachePlugin()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

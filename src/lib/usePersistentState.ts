@@ -78,13 +78,31 @@ export function writePersisted(key: string, value: string): void {
   if (physical !== key) activeAdapter.removeItem(key);
 }
 
+function matchesShape<T>(parsed: unknown, initial: T): parsed is T {
+  if (initial === null || initial === undefined) return true;
+  if (typeof initial === 'number') return typeof parsed === 'number' && Number.isFinite(parsed);
+  if (typeof initial === 'string' || typeof initial === 'boolean') return typeof parsed === typeof initial;
+  if (Array.isArray(initial)) return Array.isArray(parsed);
+  if (typeof initial === 'object') return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed);
+  return true;
+}
+
 /** useState that survives reloads via the storage adapter. Falls back silently when storage is unavailable. */
-export function usePersistentState<T>(key: string, initial: T): [T, (v: T | ((prev: T) => T)) => void] {
+export function usePersistentState<T>(
+  key: string,
+  initial: T,
+  validate?: (value: unknown) => value is T
+): [T, (v: T | ((prev: T) => T)) => void] {
   const [value, setValue] = useState<T>(() => {
     const raw = readPersisted(key);
     if (raw !== null) {
       try {
-        return JSON.parse(raw) as T;
+        const parsed: unknown = JSON.parse(raw);
+        if (validate) {
+          if (validate(parsed)) return parsed;
+        } else if (matchesShape(parsed, initial)) {
+          return parsed;
+        }
       } catch {
         // fall through to the initial value
       }
