@@ -122,8 +122,16 @@ export function NowScreen({
   const [, setElapsedTick] = useState(0);
   useEffect(() => {
     if (!inProgress || runtime.timerRunning) return;
-    const id = window.setInterval(() => setElapsedTick((t) => t + 1), 1000);
-    return () => window.clearInterval(id);
+    const bump = () => setElapsedTick((t) => t + 1);
+    const id = window.setInterval(bump, 60_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') bump();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [inProgress, runtime.timerRunning]);
 
   const step = runtime.step;
